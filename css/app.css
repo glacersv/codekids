@@ -2492,8 +2492,7 @@ body.calm .repeat.is-target { box-shadow: 0 0 0 2px var(--sun-d); }
   font-size: .72rem;
   cursor: pointer;
 }
-.tex-nav__btn.is-ok { background: #DFF7EC; border-color: var(--mint); color: #135B49; }
-.tex-nav__btn.is-bad { background: #FFF0ED; border-color: var(--coral); color: var(--coral-d); }
+.tex-nav__btn.is-answered { background: var(--paper-2); border-style: solid; border-color: var(--sky); color: var(--ink); }
 .tex-nav__btn.is-current { outline: 3px solid var(--sun-d); outline-offset: 1px; }
 
 .tex-summary {

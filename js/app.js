@@ -3376,20 +3376,8 @@
   function openTheoryExam(index) { thexOpen(index); }
 
   function thexGo(index) {
-    if (thexState.i < THEORY_EXAM.questions.length && !thexState.answers[thexState.i]) {
-      thexState.answers[thexState.i] = { correct: false, given: null, type: THEORY_EXAM.questions[thexState.i].type };
-      thexSave();
-    }
+    if (thexState.i < THEORY_EXAM.questions.length && !thexState.checked) thexAnswer();
     thexOpen(index);
-  }
-
-  function thexIsComplete(q) {
-    var d = thexState.draft;
-    if (!d) return false;
-    if (q.type === 'choice') return d.choice !== null;
-    if (q.type === 'multi') return d.multi.length > 0;
-    if (q.type === 'tf') return d.tf !== null;
-    return Object.keys(d.drag).length === q.slots.length;
   }
 
   function thexCorrect(q, given) {
@@ -3409,19 +3397,20 @@
     return true;
   }
 
-  function thexCheck() {
+  /* Se guarda al pasar de pregunta. No hay corrección visible hasta el final. */
+  function thexAnswer() {
     var q = THEORY_EXAM.questions[thexState.i];
-    if (thexState.checked || !thexIsComplete(q)) return;
+    if (!q || thexState.checked) return;
     var given;
     if (q.type === 'choice') given = thexState.draft.choice;
     else if (q.type === 'multi') given = thexState.draft.multi.slice();
     else if (q.type === 'tf') given = thexState.draft.tf;
     else given = JSON.parse(JSON.stringify(thexState.draft.drag));
-    var correct = thexCorrect(q, given);
-    thexState.answers[thexState.i] = { correct: correct, given: given, type: q.type };
+    thexState.answers[thexState.i] = {
+      correct: thexCorrect(q, given), given: given, type: q.type
+    };
     thexState.checked = true;
     thexSave();
-    thexRender();
   }
 
   function thexAnswerText(q) {
@@ -3452,8 +3441,7 @@
     var grid = h('div', { class: 'tex-nav__grid' });
     THEORY_EXAM.questions.forEach(function (q, i) {
       var a = thexState.answers[i];
-      var cls = 'tex-nav__btn' + (i === thexState.i ? ' is-current' : '')
-        + (a ? (a.correct ? ' is-ok' : ' is-bad') : '');
+      var cls = 'tex-nav__btn' + (i === thexState.i ? ' is-current' : '') + (a ? ' is-answered' : '');
       var b = h('button', { class: cls, type: 'button', title: (i + 1) + ' · ' + q.type }, String(i + 1));
       b.addEventListener('click', function () { thexGo(i); });
       grid.appendChild(b);
@@ -3484,8 +3472,6 @@
         chip.classList.toggle('is-used', used);
         chip.classList.toggle('is-selected', thexState.selectedChip === id);
       });
-      var cb = $('#tex-check');
-      if (cb) cb.disabled = !thexIsComplete(q);
     }
 
     function assign(slotId, itemId) {
@@ -3594,8 +3580,8 @@
     var area = h('div', { class: 'tex-area' });
     if (q.type === 'choice' || q.type === 'multi') {
       var help = q.type === 'multi'
-        ? 'Elige todas las respuestas correctas y pulsa Comprobar.'
-        : 'Elige una respuesta y pulsa Comprobar.';
+        ? 'Elige todas las respuestas correctas y pulsa Siguiente.'
+        : 'Elige una respuesta y pulsa Siguiente.';
       area.appendChild(h('p', { class: 'tex-instruction' }, help));
       q.options.forEach(function (opt) {
         var selected = q.type === 'choice'
@@ -3618,8 +3604,6 @@
             if (idx >= 0) arr.splice(idx, 1); else arr.push(opt.id);
             b.classList.toggle('is-selected', arr.indexOf(opt.id) >= 0);
           }
-          var cb = $('#tex-check');
-          if (cb) cb.disabled = !thexIsComplete(q);
         });
         area.appendChild(b);
       });
@@ -3636,8 +3620,6 @@
           area.querySelectorAll('.tex-tf').forEach(function (x) {
             x.classList.toggle('is-selected', x.getAttribute('data-tf') === (value ? 'true' : 'false'));
           });
-          var cb = $('#tex-check');
-          if (cb) cb.disabled = false;
         });
         area.appendChild(b);
       });
@@ -3646,31 +3628,12 @@
     }
     card.appendChild(area);
 
-    var feedback = h('div', { class: 'tex-feedback', id: 'tex-feedback' });
-    if (thexState.checked) {
-      var ans = thexState.answers[thexState.i];
-      feedback.className = 'tex-feedback ' + (ans.correct ? 'is-ok' : 'is-bad');
-      feedback.appendChild(h('b', {}, ans.correct ? '✅ Correcto.' : '❌ No es la respuesta correcta.'));
-      feedback.appendChild(h('p', {}, q.explain));
-      feedback.appendChild(h('p', { class: 'tex-feedback__answer' }, 'Respuesta: ' + thexAnswerText(q)));
-    } else {
-      feedback.textContent = 'Todavía no has comprobado esta respuesta.';
-    }
-    card.appendChild(feedback);
-
     var actions = h('div', { class: 'tex-actions' });
-    if (thexState.checked) {
-      var nextBtn = h('button', {
-        class: 'btn btn--primary', id: 'tex-next', type: 'button'
-      }, thexState.i + 1 < n ? 'Siguiente pregunta →' : 'Ver resultado final 🏆');
-      nextBtn.addEventListener('click', function () { thexGo(thexState.i + 1); });
-      actions.appendChild(nextBtn);
-    } else {
-      var checkBtn = h('button', { class: 'btn btn--primary', id: 'tex-check', type: 'button' }, 'Comprobar');
-      checkBtn.disabled = !thexIsComplete(q);
-      checkBtn.addEventListener('click', thexCheck);
-      actions.appendChild(checkBtn);
-    }
+    var nextBtn = h('button', {
+      class: 'btn btn--primary', id: 'tex-next', type: 'button'
+    }, thexState.i + 1 < n ? 'Siguiente pregunta →' : 'Ver resultado final 🏆');
+    nextBtn.addEventListener('click', function () { thexGo(thexState.i + 1); });
+    actions.appendChild(nextBtn);
     card.appendChild(actions);
     host.appendChild(card);
     host.appendChild(thexNav());

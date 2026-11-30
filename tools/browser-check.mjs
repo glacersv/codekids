@@ -422,12 +422,15 @@ try {
     await js('document.querySelectorAll(".tex-nav__btn").length') === 40);
   ok('la primera pregunta es de opción múltiple',
     await js('document.querySelectorAll("#exam-theory-root .tex-opt").length') === 4);
+  ok('no hay botón Comprobar', await js('document.querySelectorAll("#tex-check").length') === 0);
+  ok('no hay feedback por pregunta',
+    await js('document.querySelectorAll(".tex-card .tex-feedback").length') === 0);
   await js(`document.querySelector('.tex-opt[data-opt="a"]').click(); true`);
   ok('se puede elegir una opción', await js(
     `document.querySelector('.tex-opt[data-opt="a"]').classList.contains('is-selected')`));
-  ok('el botón Comprobar se habilita', await js('!document.querySelector("#tex-check").disabled'));
-  await js('document.querySelector("#tex-check").click(); true');
-  ok('la respuesta correcta se marca como acierto', await js('!!document.querySelector(".tex-feedback.is-ok")'));
+  await js('document.querySelector("#tex-next").click(); true');
+  ok('Siguiente guarda la respuesta sin corregir en pantalla', await js(
+    'JSON.parse(localStorage.getItem("codekids.exam-theory.v1")).answers[0].correct === true'));
 
   await js('document.querySelectorAll(".tex-nav__btn")[11].click(); true');
   ok('la pregunta 12 es de varias respuestas', await js(
@@ -435,20 +438,22 @@ try {
   await js(`(function(){
     document.querySelector('.tex-opt[data-opt="a"]').click();
     document.querySelector('.tex-opt[data-opt="b"]').click();
-    document.querySelector('#tex-check').click();
+    document.querySelector('#tex-next').click();
     return true;
   })()`);
-  ok('las respuestas múltiples se comprueban', await js('!!document.querySelector(".tex-feedback.is-ok")'));
+  ok('varias respuestas se guardan al avanzar', await js(
+    'JSON.parse(localStorage.getItem("codekids.exam-theory.v1")).answers[11].correct === true'));
 
   await js('document.querySelectorAll(".tex-nav__btn")[20].click(); true');
   ok('la pregunta 21 es de verdadero/falso', await js(
     'document.querySelectorAll("#exam-theory-root .tex-tf").length') === 2);
   await js(`(function(){
     document.querySelector('.tex-tf[data-tf="true"]').click();
-    document.querySelector('#tex-check').click();
+    document.querySelector('#tex-next').click();
     return true;
   })()`);
-  ok('verdadero/falso se comprueba', await js('!!document.querySelector(".tex-feedback.is-ok")'));
+  ok('verdadero/falso se guarda al avanzar', await js(
+    'JSON.parse(localStorage.getItem("codekids.exam-theory.v1")).answers[20].correct === true'));
 
   await js('document.querySelectorAll(".tex-nav__btn")[30].click(); true');
   ok('la pregunta 31 es de arrastrar y soltar', await js(
@@ -476,10 +481,11 @@ try {
   await js(`(function(){
     document.querySelector('#exam-theory-root .tex-chip[data-item="mv"]').click();
     document.querySelector('#exam-theory-root .tex-slot[data-slot="linea2"]').click();
-    document.querySelector('#tex-check').click();
+    document.querySelector('#tex-next').click();
     return true;
   })()`);
-  ok('arrastrar y soltar se comprueba', await js('!!document.querySelector(".tex-feedback.is-ok")'));
+  ok('arrastrar y soltar se guarda al avanzar', await js(
+    'JSON.parse(localStorage.getItem("codekids.exam-theory.v1")).answers[30].correct === true'));
   await shot('check-evaluacion-teoria');
   ok('hay 40 preguntas cargadas en datos', THEORY_QUESTIONS.length === 40);
   await goto('#/evaluacion-teoria/final', '.tex-score');
