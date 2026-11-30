@@ -12,6 +12,7 @@
   var MISSIONS = window.CodeKids.MISSIONS;
   var LESSONS = window.CodeKids.LESSONS;
   var EXAM = window.CodeKids.EXAM;
+  var THEORY_EXAM = window.CodeKids.THEORY_EXAM;
 
   var STORE_KEY = 'codekids.v3';
   var STUDIO_KEY = 'codekids.studio.v1';
@@ -284,7 +285,7 @@
   function showView(name) {
     if (S.attentionTimer) { clearInterval(S.attentionTimer); S.attentionTimer = null; }
     S.view = name;
-    ['home', 'lesson', 'mission', 'progress', 'quiz', 'theory', 'exam', 'dict', 'quest'].forEach(function (v) {
+    ['home', 'lesson', 'mission', 'progress', 'quiz', 'theory', 'exam', 'examTheory', 'dict', 'quest'].forEach(function (v) {
       var node = document.getElementById('view-' + v);
       if (node) node.hidden = (v !== name);
     });
@@ -690,6 +691,7 @@
       btn('🗺️ Modo Aventura (8 mundos)', 'btn--primary home__nav-btn', openQuest),
       btn('📖 Teoría & Evaluación', 'btn--soft home__nav-btn', function () { renderTheory(); showView('theory'); }),
       btn('📝 Evaluación · La ruta de Chispa', 'btn--soft home__nav-btn', function () { openExam(0); }),
+      btn('🧠 Evaluación de teoría · 40 preguntas', 'btn--soft home__nav-btn', function () { openTheoryExam(0); }),
       btn('📚 Diccionario de Sentencias', 'btn--soft home__nav-btn', function () { renderDict(); showView('dict'); }),
       btn('🧩 Rompecabezas & Repaso', 'btn--soft home__nav-btn', function () { renderQuiz(); showView('quiz'); }),
       btn('🎨 Zona libre de código', 'btn--soft home__nav-btn', openFreePlay),
@@ -3307,6 +3309,426 @@
   }
 
   /* ==================================================================
+     EVALUACIÓN INTERACTIVA DE TEORÍA · 40 preguntas
+     Opción múltiple, varias respuestas, verdadero/falso y arrastrar.
+     ================================================================== */
+  var THEX_KEY = 'codekids.exam-theory.v1';
+  var thexState = null;
+
+  function thexLoad() {
+    try {
+      var raw = window.localStorage.getItem(THEX_KEY);
+      var data = raw ? JSON.parse(raw) : null;
+      if (data && Array.isArray(data.answers)) return data.answers;
+    } catch (e) { /* almacenamiento bloqueado */ }
+    return [];
+  }
+
+  function thexSave() {
+    try {
+      window.localStorage.setItem(THEX_KEY, JSON.stringify({ answers: thexState.answers }));
+    } catch (e) { /* la evaluación sigue funcionando sin guardar */ }
+  }
+
+  function thexInit() {
+    thexState = {
+      i: 0,
+      answers: thexLoad(),
+      checked: false,
+      draft: null,
+      selectedChip: null
+    };
+  }
+
+  function thexReset() {
+    try { window.localStorage.removeItem(THEX_KEY); } catch (e) {}
+    thexInit();
+    thexOpen(0);
+  }
+
+  function thexBlank(q) {
+    if (q.type === 'choice') return { choice: null };
+    if (q.type === 'multi') return { multi: [] };
+    if (q.type === 'tf') return { tf: null };
+    return { drag: {} };
+  }
+
+  function thexDraft(q, given) {
+    if (q.type === 'multi') return { multi: Array.isArray(given) ? given.slice() : [] };
+    if (q.type === 'tf') return { tf: typeof given === 'boolean' ? given : null };
+    if (q.type === 'drag') return { drag: given && typeof given === 'object' ? JSON.parse(JSON.stringify(given)) : {} };
+    return { choice: given || null };
+  }
+
+  function thexOpen(index) {
+    if (!THEORY_EXAM || !THEORY_EXAM.questions.length) return;
+    if (!thexState) thexInit();
+    var n = THEORY_EXAM.questions.length;
+    thexState.i = Math.max(0, Math.min(n, Number(index) || 0));
+    var q = THEORY_EXAM.questions[thexState.i];
+    var ans = thexState.answers[thexState.i];
+    thexState.checked = !!ans && !!q;
+    thexState.draft = q ? (ans ? thexDraft(q, ans.given) : thexBlank(q)) : null;
+    thexState.selectedChip = null;
+    thexRender();
+  }
+
+  function openTheoryExam(index) { thexOpen(index); }
+
+  function thexGo(index) {
+    if (thexState.i < THEORY_EXAM.questions.length && !thexState.answers[thexState.i]) {
+      thexState.answers[thexState.i] = { correct: false, given: null, type: THEORY_EXAM.questions[thexState.i].type };
+      thexSave();
+    }
+    thexOpen(index);
+  }
+
+  function thexIsComplete(q) {
+    var d = thexState.draft;
+    if (!d) return false;
+    if (q.type === 'choice') return d.choice !== null;
+    if (q.type === 'multi') return d.multi.length > 0;
+    if (q.type === 'tf') return d.tf !== null;
+    return Object.keys(d.drag).length === q.slots.length;
+  }
+
+  function thexCorrect(q, given) {
+    if (q.type === 'choice') return given === q.answer;
+    if (q.type === 'tf') return given === q.answer;
+    if (q.type === 'multi') {
+      var want = q.answer.slice().sort();
+      var got = (given || []).slice().sort();
+      if (want.length !== got.length) return false;
+      for (var i = 0; i < want.length; i += 1) if (want[i] !== got[i]) return false;
+      return true;
+    }
+    for (var j = 0; j < q.slots.length; j += 1) {
+      var s = q.slots[j];
+      if (!given || given[s.id] !== s.answer) return false;
+    }
+    return true;
+  }
+
+  function thexCheck() {
+    var q = THEORY_EXAM.questions[thexState.i];
+    if (thexState.checked || !thexIsComplete(q)) return;
+    var given;
+    if (q.type === 'choice') given = thexState.draft.choice;
+    else if (q.type === 'multi') given = thexState.draft.multi.slice();
+    else if (q.type === 'tf') given = thexState.draft.tf;
+    else given = JSON.parse(JSON.stringify(thexState.draft.drag));
+    var correct = thexCorrect(q, given);
+    thexState.answers[thexState.i] = { correct: correct, given: given, type: q.type };
+    thexState.checked = true;
+    thexSave();
+    thexRender();
+  }
+
+  function thexAnswerText(q) {
+    if (q.type === 'tf') return q.answer ? 'Verdadero' : 'Falso';
+    var out = [];
+    if (q.type === 'choice' || q.type === 'multi') {
+      var ids = q.type === 'multi' ? q.answer : [q.answer];
+      ids.forEach(function (id) {
+        for (var i = 0; i < q.options.length; i += 1) {
+          if (q.options[i].id === id) { out.push(q.options[i].text); break; }
+        }
+      });
+    } else {
+      q.slots.forEach(function (s) {
+        var text = s.answer;
+        for (var i = 0; i < q.bank.length; i += 1) {
+          if (q.bank[i].id === s.answer) { text = q.bank[i].text; break; }
+        }
+        out.push(s.label + ': ' + text);
+      });
+    }
+    return out.join(' · ');
+  }
+
+  function thexNav() {
+    var nav = h('div', { class: 'tex-nav' });
+    nav.appendChild(h('p', { class: 'tex-nav__title' }, 'Ir a cualquier pregunta'));
+    var grid = h('div', { class: 'tex-nav__grid' });
+    THEORY_EXAM.questions.forEach(function (q, i) {
+      var a = thexState.answers[i];
+      var cls = 'tex-nav__btn' + (i === thexState.i ? ' is-current' : '')
+        + (a ? (a.correct ? ' is-ok' : ' is-bad') : '');
+      var b = h('button', { class: cls, type: 'button', title: (i + 1) + ' · ' + q.type }, String(i + 1));
+      b.addEventListener('click', function () { thexGo(i); });
+      grid.appendChild(b);
+    });
+    nav.appendChild(grid);
+    return nav;
+  }
+
+  function thexBuildDrag(q, host) {
+    var bank = h('div', { class: 'tex-bank' });
+    var slots = h('div', { class: 'tex-slots' });
+
+    function itemText(id) {
+      for (var i = 0; i < q.bank.length; i += 1) if (q.bank[i].id === id) return q.bank[i].text;
+      return '';
+    }
+
+    function refresh() {
+      slots.querySelectorAll('.tex-slot').forEach(function (slot) {
+        var id = thexState.draft.drag[slot.getAttribute('data-slot')];
+        var value = slot.querySelector('.tex-slot__value');
+        value.textContent = id ? (itemText(id) || '?') : 'Suelta aquí la orden';
+        slot.classList.toggle('is-filled', !!id);
+      });
+      bank.querySelectorAll('.tex-chip').forEach(function (chip) {
+        var id = chip.getAttribute('data-item');
+        var used = Object.keys(thexState.draft.drag).some(function (k) { return thexState.draft.drag[k] === id; });
+        chip.classList.toggle('is-used', used);
+        chip.classList.toggle('is-selected', thexState.selectedChip === id);
+      });
+      var cb = $('#tex-check');
+      if (cb) cb.disabled = !thexIsComplete(q);
+    }
+
+    function assign(slotId, itemId) {
+      if (thexState.checked || !itemId) return;
+      Object.keys(thexState.draft.drag).forEach(function (k) {
+        if (thexState.draft.drag[k] === itemId) delete thexState.draft.drag[k];
+      });
+      thexState.draft.drag[slotId] = itemId;
+      thexState.selectedChip = null;
+      refresh();
+    }
+
+    q.slots.forEach(function (s) {
+      var slot = h('div', { class: 'tex-slot', 'data-slot': s.id }, [
+        h('span', { class: 'tex-slot__label' }, s.label),
+        h('span', { class: 'tex-slot__value' }, 'Suelta aquí la orden')
+      ]);
+      slot.addEventListener('click', function () {
+        if (thexState.checked) return;
+        var id = thexState.draft.drag[s.id];
+        if (id && !thexState.selectedChip) { delete thexState.draft.drag[s.id]; refresh(); return; }
+        assign(s.id, thexState.selectedChip);
+      });
+      slots.appendChild(slot);
+    });
+
+    q.bank.forEach(function (item) {
+      var chip = h('div', { class: 'tex-chip', 'data-item': item.id, tabindex: '0', role: 'button' }, item.text);
+      chip.addEventListener('pointerdown', function (ev) {
+        if (thexState.checked) return;
+        var sx = ev.clientX, sy = ev.clientY, ghost = null, moved = false;
+        function move(e) {
+          if (!moved && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) {
+            moved = true;
+            ghost = h('div', { class: 'tex-drag-ghost' }, chip.textContent);
+            document.body.appendChild(ghost);
+          }
+          if (moved) {
+            ghost.style.left = (e.clientX + 12) + 'px';
+            ghost.style.top = (e.clientY + 12) + 'px';
+          }
+        }
+        function up(e) {
+          document.removeEventListener('pointermove', move);
+          document.removeEventListener('pointerup', up);
+          if (moved) {
+            if (ghost) ghost.parentNode.removeChild(ghost);
+            var target = document.elementFromPoint(e.clientX, e.clientY);
+            var slot = target && target.closest ? target.closest('.tex-slot') : null;
+            if (slot) assign(slot.getAttribute('data-slot'), item.id);
+          } else {
+            thexState.selectedChip = item.id;
+            refresh();
+          }
+        }
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', up);
+      });
+      chip.addEventListener('click', function () {
+        if (thexState.checked) return;
+        thexState.selectedChip = item.id;
+        refresh();
+      });
+      bank.appendChild(chip);
+    });
+
+    host.appendChild(h('p', { class: 'tex-drag-help' },
+      'Arrastra una tarjeta hasta su casilla. También puedes tocar la tarjeta y después la casilla.'));
+    host.appendChild(slots);
+    host.appendChild(bank);
+    refresh();
+  }
+
+  function thexRender() {
+    var host = $('#exam-theory-root');
+    if (!host) return;
+    showView('examTheory');
+    clear(host);
+
+    var n = THEORY_EXAM.questions.length;
+    var solved = thexState.answers.filter(function (a) { return a && a.correct; }).length;
+    host.appendChild(h('div', { class: 'topbar' }, [
+      backBtn(function () { showView('home'); renderHome(); }),
+      h('div', { class: 'topbar__mid' }, [
+        h('p', { class: 'eyebrow' }, 'Evaluación interactiva · teoría y situaciones'),
+        h('h1', { class: 'topbar__title' }, 'Prueba tus conocimientos')
+      ]),
+      h('div', { class: 'topbar__tools' }, [
+        h('span', { class: 'chip' }, 'Pregunta ' + Math.min(thexState.i + 1, n) + ' de ' + n),
+        h('span', { class: 'chip' }, solved + ' aciertos'),
+        iconBtn('🔄', 'Reiniciar evaluación de teoría', thexReset)
+      ])
+    ]));
+
+    if (thexState.i >= n) {
+      thexSummary(host);
+      syncHash('#/evaluacion-teoria/final');
+      return;
+    }
+
+    var q = THEORY_EXAM.questions[thexState.i];
+    var card = h('div', { class: 'tex-card' });
+    card.appendChild(h('p', { class: 'kicker' }, q.topic + ' · ' + (q.kind === 'caso' ? 'Caso práctico' : 'Teoría')));
+    card.appendChild(h('h2', { class: 'tex-prompt' }, q.prompt));
+
+    var area = h('div', { class: 'tex-area' });
+    if (q.type === 'choice' || q.type === 'multi') {
+      var help = q.type === 'multi'
+        ? 'Elige todas las respuestas correctas y pulsa Comprobar.'
+        : 'Elige una respuesta y pulsa Comprobar.';
+      area.appendChild(h('p', { class: 'tex-instruction' }, help));
+      q.options.forEach(function (opt) {
+        var selected = q.type === 'choice'
+          ? thexState.draft.choice === opt.id
+          : thexState.draft.multi.indexOf(opt.id) >= 0;
+        var b = h('button', {
+          class: 'tex-opt' + (selected ? ' is-selected' : '') + (thexState.checked ? ' is-locked' : ''),
+          type: 'button', 'data-opt': opt.id
+        }, opt.text);
+        b.addEventListener('click', function () {
+          if (thexState.checked) return;
+          if (q.type === 'choice') {
+            thexState.draft.choice = opt.id;
+            area.querySelectorAll('.tex-opt').forEach(function (x) {
+              x.classList.toggle('is-selected', x.getAttribute('data-opt') === opt.id);
+            });
+          } else {
+            var arr = thexState.draft.multi;
+            var idx = arr.indexOf(opt.id);
+            if (idx >= 0) arr.splice(idx, 1); else arr.push(opt.id);
+            b.classList.toggle('is-selected', arr.indexOf(opt.id) >= 0);
+          }
+          var cb = $('#tex-check');
+          if (cb) cb.disabled = !thexIsComplete(q);
+        });
+        area.appendChild(b);
+      });
+    } else if (q.type === 'tf') {
+      area.appendChild(h('p', { class: 'tex-instruction' }, '¿Es verdadera o falsa esta afirmación?'));
+      [true, false].forEach(function (value) {
+        var b = h('button', {
+          class: 'tex-tf' + (thexState.draft.tf === value ? ' is-selected' : '') + (thexState.checked ? ' is-locked' : ''),
+          type: 'button', 'data-tf': value ? 'true' : 'false'
+        }, value ? '✅ Verdadero' : '❌ Falso');
+        b.addEventListener('click', function () {
+          if (thexState.checked) return;
+          thexState.draft.tf = value;
+          area.querySelectorAll('.tex-tf').forEach(function (x) {
+            x.classList.toggle('is-selected', x.getAttribute('data-tf') === (value ? 'true' : 'false'));
+          });
+          var cb = $('#tex-check');
+          if (cb) cb.disabled = false;
+        });
+        area.appendChild(b);
+      });
+    } else {
+      thexBuildDrag(q, area);
+    }
+    card.appendChild(area);
+
+    var feedback = h('div', { class: 'tex-feedback', id: 'tex-feedback' });
+    if (thexState.checked) {
+      var ans = thexState.answers[thexState.i];
+      feedback.className = 'tex-feedback ' + (ans.correct ? 'is-ok' : 'is-bad');
+      feedback.appendChild(h('b', {}, ans.correct ? '✅ Correcto.' : '❌ No es la respuesta correcta.'));
+      feedback.appendChild(h('p', {}, q.explain));
+      feedback.appendChild(h('p', { class: 'tex-feedback__answer' }, 'Respuesta: ' + thexAnswerText(q)));
+    } else {
+      feedback.textContent = 'Todavía no has comprobado esta respuesta.';
+    }
+    card.appendChild(feedback);
+
+    var actions = h('div', { class: 'tex-actions' });
+    if (thexState.checked) {
+      var nextBtn = h('button', {
+        class: 'btn btn--primary', id: 'tex-next', type: 'button'
+      }, thexState.i + 1 < n ? 'Siguiente pregunta →' : 'Ver resultado final 🏆');
+      nextBtn.addEventListener('click', function () { thexGo(thexState.i + 1); });
+      actions.appendChild(nextBtn);
+    } else {
+      var checkBtn = h('button', { class: 'btn btn--primary', id: 'tex-check', type: 'button' }, 'Comprobar');
+      checkBtn.disabled = !thexIsComplete(q);
+      checkBtn.addEventListener('click', thexCheck);
+      actions.appendChild(checkBtn);
+    }
+    card.appendChild(actions);
+    host.appendChild(card);
+    host.appendChild(thexNav());
+    syncHash('#/evaluacion-teoria/' + (thexState.i + 1));
+  }
+
+  function thexSummary(host) {
+    var n = THEORY_EXAM.questions.length;
+    var score = thexState.answers.filter(function (a) { return a && a.correct; }).length;
+    var card = h('div', { class: 'tex-summary' }, [
+      h('p', { class: 'kicker' }, 'Evaluación finalizada'),
+      h('h2', {}, score === n ? '🏆 ¡Excelente trabajo!' : '📝 Resultado de la evaluación'),
+      h('div', { class: 'tex-score' }, score + ' / ' + n + ' respuestas correctas')
+    ]);
+
+    var blocks = h('div', { class: 'tex-summary__types' });
+    [
+      { key: 'choice', label: 'Opción múltiple' },
+      { key: 'multi', label: 'Varias respuestas' },
+      { key: 'tf', label: 'Verdadero / Falso' },
+      { key: 'drag', label: 'Arrastrar y soltar' }
+    ].forEach(function (t) {
+      var good = 0, total = 0;
+      THEORY_EXAM.questions.forEach(function (q, i) {
+        if (q.type !== t.key) return;
+        total += 1;
+        if (thexState.answers[i] && thexState.answers[i].correct) good += 1;
+      });
+      blocks.appendChild(h('div', { class: 'tex-summary__type' }, [
+        h('b', {}, t.label), h('span', {}, good + ' / ' + total)
+      ]));
+    });
+    card.appendChild(blocks);
+
+    var wrong = h('div', { class: 'tex-summary__wrong' });
+    wrong.appendChild(h('h3', {}, 'Preguntas para repasar'));
+    var any = false;
+    THEORY_EXAM.questions.forEach(function (q, i) {
+      var a = thexState.answers[i];
+      if (a && a.correct) return;
+      any = true;
+      wrong.appendChild(h('details', {}, [
+        h('summary', {}, (i + 1) + '. ' + q.prompt),
+        h('p', {}, q.explain),
+        h('p', { class: 'tex-feedback__answer' }, 'Respuesta: ' + thexAnswerText(q))
+      ]));
+    });
+    if (!any) wrong.appendChild(h('p', {}, '¡Ninguna! Respondiste todo correctamente.'));
+    card.appendChild(wrong);
+
+    card.appendChild(h('div', { class: 'exam-actions' }, [
+      btn('Repetir evaluación', 'btn--soft', thexReset),
+      btn('Volver al inicio', 'btn--primary', function () { showView('home'); renderHome(); })
+    ]));
+    host.appendChild(card);
+  }
+
+  /* ==================================================================
      DICCIONARIO DE SENTENCIAS (LENGUAJE COMÚN vs PYTHON)
      ================================================================== */
   var SENTENCE_DICTIONARY = [
@@ -3457,6 +3879,14 @@
         ? (EXAM ? EXAM.exercises.length : 0)
         : (parseInt(parts[1], 10) || 1) - 1;
       openExam(examIndex);
+      return true;
+    }
+    if (key === 'evaluacion-teoria' || key === 'teoria-evaluacion' || key === 'examen-teoria') {
+      if (!THEORY_EXAM) return false;
+      var theoryIndex = parts[1] === 'final'
+        ? THEORY_EXAM.questions.length
+        : (parseInt(parts[1], 10) || 1) - 1;
+      openTheoryExam(theoryIndex);
       return true;
     }
     if (key === 'diccionario' || key === 'dict') { renderDict(); showView('dict'); return true; }

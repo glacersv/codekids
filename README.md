@@ -106,6 +106,16 @@ Comprueba los 4 tableros de 10 × 10, que cada código de referencia se pueda
 digitar y que Chispa recoja todas las estrellas y llegue a la meta. Al terminar
 imprime un resumen como `RESULTADO: 90 bien, 0 mal`.
 
+### Evaluación interactiva de teoría
+
+```bash
+node tools/test-exam-theory.js
+```
+
+Valida las 40 preguntas: 10 de opción múltiple, 10 de varias respuestas,
+10 de verdadero/falso y 10 de arrastrar y soltar, con 5 preguntas de teoría y
+5 casos prácticos en cada bloque. Al terminar imprime `RESULTADO: 538 bien, 0 mal`.
+
 ### Modo Aventura
 
 ```bash
@@ -151,12 +161,14 @@ codekids/
 │   ├── missions.js         # los retos (cuadrículas, paletas, soluciones)
 │   ├── lessons.js          # las lecciones (Lee → Ejemplo → Retos)
 │   ├── exam.js             # evaluación: 4 tableros de 10x10 y soluciones de referencia
+│   ├── exam-theory.js      # evaluación interactiva: 40 preguntas de 4 tipos
 │   ├── quest.js            # motor del Modo Aventura (sensores, acciones, 8 mundos)
 │   ├── quest-fx.js         # capa visual Canvas 2D: tint, partículas, rim, viñeta
 │   └── quest-app.js        # interfaz 2D: héroe por partes, reglas y Canvas
 ├── tools/
 │   ├── test-missions.js    # pruebas de contenido (node)
 │   ├── test-exam.js        # pruebas de la evaluación de 4 ejercicios (node)
+│   ├── test-exam-theory.js # pruebas de las 40 preguntas interactivas (node)
 │   ├── test-quest.js       # pruebas de los 8 mundos (node)
 │   └── browser-check.mjs   # prueba de humo en Chrome
 ├── docs/
@@ -169,7 +181,8 @@ codekids/
 Las pantallas se cambian por la URL con `#`. Ejemplos ya disponibles:
 `#/aventura`, `#/aventura/q1` … `#/aventura/q8`, `#/reto/m1`, `#/reto/py1`,
 `#/reto/py4`, `#/reto/space1`, `#/evaluacion/1` … `#/evaluacion/4`,
-`#/evaluacion/final`, `#/libre` y `#/studio`. Podés pegarlas directamente
+`#/evaluacion/final`, `#/evaluacion-teoria/1` … `#/evaluacion-teoria/40`,
+`#/evaluacion-teoria/final`, `#/libre` y `#/studio`. Podés pegarlas directamente
 en la barra del navegador para proyectar una pantalla concreta. Los enlaces
 compartidos desde el Estudio tienen el formato `#/studio/<código-en-base64>` y se
 abren solos.
@@ -254,6 +267,28 @@ Los ejercicios y sus respuestas de referencia viven en `js/exam.js`. El código
 que acepta el editor es el mismo Python-like de los retos:
 `chispa.avanzar()`, `chispa.girar_izquierda()`, `chispa.girar_derecha()`,
 `for i in range(n):` e `if chispa.hay_pared():`.
+
+---
+
+## Evaluación interactiva de teoría
+
+Se abre desde «🧠 Evaluación de teoría · 40 preguntas» del inicio o con
+`#/evaluacion-teoria/1`. Es una vista independiente de la ruta de código: mide
+conocimientos de teoría y situaciones de programación con **40 preguntas**:
+
+| Bloque | Preguntas | Tipo de respuesta |
+|---|---|---|
+| 1-10 | 5 de teoría + 5 casos | Opción múltiple (una sola) |
+| 11-20 | 5 de teoría + 5 casos | Varias respuestas (marca todas) |
+| 21-30 | 5 de teoría + 5 casos | Verdadero / Falso |
+| 31-40 | 5 de teoría + 5 casos | Arrastrar y soltar tarjetas de código |
+
+Cada respuesta se comprueba con el botón **Comprobar**, que explica por qué es
+correcta o incorrecta. Las tarjetas se pueden arrastrar con el dedo o el ratón
+(y también se pueden tocar y luego tocar la casilla). Un navegador de 40
+botones permite saltar a cualquier pregunta; los aciertos se guardan en
+`codekids.exam-theory.v1`. Al final se muestra el puntaje sobre 40, el
+desglose por tipo y un repaso de las preguntas falladas.
 
 ---
 

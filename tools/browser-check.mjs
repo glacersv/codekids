@@ -20,6 +20,7 @@ require('../js/engine.js'); // missions.js espera CodeKids.Engine en globalThis
 const { LESSONS } = require('../js/lessons.js');
 const { MISSIONS } = require('../js/missions.js');
 const { exercises: EXAM_EXERCISES } = require('../js/exam.js');
+const { questions: THEORY_QUESTIONS } = require('../js/exam-theory.js');
 
 let pass = 0, fail = 0;
 const errors = [];
@@ -410,7 +411,82 @@ try {
   await goto('#/evaluacion/final', '.exam-summary');
   ok('el resumen final muestra la nota', (await js('document.querySelector(".exam-score").textContent') || '').includes('1 / 4'));
 
-  /* ---------- 9. Revisión de consola ---------- */
+  /* ---------- 9. Evaluación interactiva de teoría: 40 preguntas, 4 tipos ---------- */
+  await js('localStorage.removeItem("codekids.exam-theory.v1"); true');
+  await goto('#/evaluacion-teoria/1', '.tex-card');
+  await js(`(function(){
+    document.querySelectorAll('#overlay-root > *, .q-overlay').forEach(function (n) { n.remove(); });
+    return true;
+  })()`);
+  ok('la evaluación de teoría muestra 40 preguntas',
+    await js('document.querySelectorAll(".tex-nav__btn").length') === 40);
+  ok('la primera pregunta es de opción múltiple',
+    await js('document.querySelectorAll("#exam-theory-root .tex-opt").length') === 4);
+  await js(`document.querySelector('.tex-opt[data-opt="a"]').click(); true`);
+  ok('se puede elegir una opción', await js(
+    `document.querySelector('.tex-opt[data-opt="a"]').classList.contains('is-selected')`));
+  ok('el botón Comprobar se habilita', await js('!document.querySelector("#tex-check").disabled'));
+  await js('document.querySelector("#tex-check").click(); true');
+  ok('la respuesta correcta se marca como acierto', await js('!!document.querySelector(".tex-feedback.is-ok")'));
+
+  await js('document.querySelectorAll(".tex-nav__btn")[11].click(); true');
+  ok('la pregunta 12 es de varias respuestas', await js(
+    'document.querySelectorAll("#exam-theory-root .tex-opt").length') >= 4);
+  await js(`(function(){
+    document.querySelector('.tex-opt[data-opt="a"]').click();
+    document.querySelector('.tex-opt[data-opt="b"]').click();
+    document.querySelector('#tex-check').click();
+    return true;
+  })()`);
+  ok('las respuestas múltiples se comprueban', await js('!!document.querySelector(".tex-feedback.is-ok")'));
+
+  await js('document.querySelectorAll(".tex-nav__btn")[20].click(); true');
+  ok('la pregunta 21 es de verdadero/falso', await js(
+    'document.querySelectorAll("#exam-theory-root .tex-tf").length') === 2);
+  await js(`(function(){
+    document.querySelector('.tex-tf[data-tf="true"]').click();
+    document.querySelector('#tex-check').click();
+    return true;
+  })()`);
+  ok('verdadero/falso se comprueba', await js('!!document.querySelector(".tex-feedback.is-ok")'));
+
+  await js('document.querySelectorAll(".tex-nav__btn")[30].click(); true');
+  ok('la pregunta 31 es de arrastrar y soltar', await js(
+    'document.querySelectorAll("#exam-theory-root .tex-chip").length') >= 4);
+  await js(`(function(){
+    var chip = document.querySelector('#exam-theory-root .tex-chip[data-item="for3"]');
+    var slot = document.querySelector('#exam-theory-root .tex-slot[data-slot="linea1"]');
+    slot.scrollIntoView({ block: 'center' });
+    var a = chip.getBoundingClientRect(), b = slot.getBoundingClientRect();
+    var x1 = a.left + a.width / 2, y1 = a.top + a.height / 2;
+    var x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+    function fire(type, x, y, target) {
+      target.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, clientX: x, clientY: y, pointerId: 1
+      }));
+    }
+    fire('pointerdown', x1, y1, chip);
+    fire('pointermove', x1 + 12, y1 + 12, document);
+    fire('pointermove', x2, y2, document);
+    fire('pointerup', x2, y2, document);
+    return true;
+  })()`);
+  ok('arrastrar coloca la tarjeta en la casilla', await js(
+    `document.querySelector('.tex-slot[data-slot="linea1"]').classList.contains('is-filled')`));
+  await js(`(function(){
+    document.querySelector('#exam-theory-root .tex-chip[data-item="mv"]').click();
+    document.querySelector('#exam-theory-root .tex-slot[data-slot="linea2"]').click();
+    document.querySelector('#tex-check').click();
+    return true;
+  })()`);
+  ok('arrastrar y soltar se comprueba', await js('!!document.querySelector(".tex-feedback.is-ok")'));
+  await shot('check-evaluacion-teoria');
+  ok('hay 40 preguntas cargadas en datos', THEORY_QUESTIONS.length === 40);
+  await goto('#/evaluacion-teoria/final', '.tex-score');
+  ok('el resumen muestra los aciertos guardados',
+    (await js('document.querySelector(".tex-score").textContent') || '').includes('4 / 40'));
+
+  /* ---------- 10. Revisión de consola ---------- */
   await goto('#/progreso', '.progress-card');
   ok('el progreso suma estrellas', (await js('document.querySelectorAll(".stat b")[0].textContent')) !== '0');
 
