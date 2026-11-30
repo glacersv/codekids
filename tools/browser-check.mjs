@@ -425,9 +425,25 @@ try {
   ok('no hay botón Comprobar', await js('document.querySelectorAll("#tex-check").length') === 0);
   ok('no hay feedback por pregunta',
     await js('document.querySelectorAll(".tex-card .tex-feedback").length') === 0);
+  ok('ninguna respuesta aparece bloqueada',
+    await js('document.querySelectorAll(".is-locked").length') === 0);
   await js(`document.querySelector('.tex-opt[data-opt="a"]').click(); true`);
   ok('se puede elegir una opción', await js(
     `document.querySelector('.tex-opt[data-opt="a"]').classList.contains('is-selected')`));
+  ok('la opción elegida muestra su marca ✓', await js(
+    `document.querySelector('.tex-opt[data-opt="a"] .tex-mark').textContent`) === '✓');
+  ok('la opción elegida muestra la etiqueta Elegida', await js(
+    `new Promise(function (resolve) {
+      setTimeout(function () {
+        resolve(getComputedStyle(document.querySelector('.tex-opt[data-opt="a"] .tex-opt__badge')).opacity);
+      }, 250);
+    })`) === '1');
+  await js(`document.querySelector('.tex-opt[data-opt="b"]').click(); true`);
+  ok('cambiar de opción desmarca la anterior', await js(
+    `!document.querySelector('.tex-opt[data-opt="a"]').classList.contains('is-selected')`));
+  ok('la nueva opción queda marcada', await js(
+    `document.querySelector('.tex-opt[data-opt="b"]').classList.contains('is-selected')`));
+  await js(`document.querySelector('.tex-opt[data-opt="a"]').click(); true`);
   await js('document.querySelector("#tex-next").click(); true');
   ok('Siguiente guarda la respuesta sin corregir en pantalla', await js(
     'JSON.parse(localStorage.getItem("codekids.exam-theory.v1")).answers[0].correct === true'));
@@ -486,11 +502,50 @@ try {
   })()`);
   ok('arrastrar y soltar se guarda al avanzar', await js(
     'JSON.parse(localStorage.getItem("codekids.exam-theory.v1")).answers[30].correct === true'));
+
+  /* Una pregunta ya respondida se puede reabrir y cambiar (no queda "bloqueada"). */
+  await js('document.querySelectorAll(".tex-nav__btn")[0].click(); true');
+  ok('una pregunta respondida se puede volver a abrir', await js(
+    `document.querySelector('.tex-opt[data-opt="a"]').classList.contains('is-selected')`));
+  ok('al volver no hay opciones bloqueadas',
+    await js('document.querySelectorAll(".is-locked").length') === 0);
+  await js(`(function(){
+    document.querySelector('.tex-opt[data-opt="c"]').click();
+    document.querySelector('#tex-next').click();
+    return true;
+  })()`);
+  ok('se puede cambiar una respuesta ya guardada', await js(
+    'JSON.parse(localStorage.getItem("codekids.exam-theory.v1")).answers[0].correct === false'));
+  await js('document.querySelectorAll(".tex-nav__btn")[0].click(); true');
+  await js(`(function(){
+    document.querySelector('.tex-opt[data-opt="a"]').click();
+    document.querySelector('#tex-next').click();
+    return true;
+  })()`);
+  ok('se puede volver a la respuesta correcta', await js(
+    'JSON.parse(localStorage.getItem("codekids.exam-theory.v1")).answers[0].correct === true'));
+
   await shot('check-evaluacion-teoria');
   ok('hay 40 preguntas cargadas en datos', THEORY_QUESTIONS.length === 40);
   await goto('#/evaluacion-teoria/final', '.tex-score');
   ok('el resumen muestra los aciertos guardados',
     (await js('document.querySelector(".tex-score").textContent') || '').includes('4 / 40'));
+
+  /* Apoyos visuales en mapas, direcciones y análisis de código. */
+  await goto('#/evaluacion-teoria/4', '.tex-visual--map');
+  ok('las preguntas con mapa muestran un tablero', await js(
+    'document.querySelectorAll("#exam-theory-root .tex-map__cell").length') === 5);
+  ok('el mapa distingue a Chispa y la bandera', await js(
+    '!!document.querySelector(".tex-map__cell.is-robot") && !!document.querySelector(".tex-map__cell.is-flag")'));
+  await shot('check-evaluacion-teoria-mapa');
+  await goto('#/evaluacion-teoria/2', '.tex-visual--dir');
+  ok('las preguntas de direcciones muestran una brújula', await js(
+    'document.querySelectorAll("#exam-theory-root .tex-compass__dir").length') === 4);
+  ok('la brújula resalta la dirección actual', await js(
+    '!!document.querySelector(".tex-compass__dir.is-from")'));
+  await goto('#/evaluacion-teoria/31', '.tex-visual--code');
+  ok('las preguntas de análisis muestran el código', await js(
+    'document.querySelectorAll("#exam-theory-root .tex-code__line").length') === 2);
 
   /* ---------- 10. Revisión de consola ---------- */
   await goto('#/progreso', '.progress-card');

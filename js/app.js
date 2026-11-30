@@ -3334,7 +3334,6 @@
     thexState = {
       i: 0,
       answers: thexLoad(),
-      checked: false,
       draft: null,
       selectedChip: null
     };
@@ -3367,7 +3366,6 @@
     thexState.i = Math.max(0, Math.min(n, Number(index) || 0));
     var q = THEORY_EXAM.questions[thexState.i];
     var ans = thexState.answers[thexState.i];
-    thexState.checked = !!ans && !!q;
     thexState.draft = q ? (ans ? thexDraft(q, ans.given) : thexBlank(q)) : null;
     thexState.selectedChip = null;
     thexRender();
@@ -3376,7 +3374,7 @@
   function openTheoryExam(index) { thexOpen(index); }
 
   function thexGo(index) {
-    if (thexState.i < THEORY_EXAM.questions.length && !thexState.checked) thexAnswer();
+    if (thexState.i < THEORY_EXAM.questions.length) thexAnswer();
     thexOpen(index);
   }
 
@@ -3397,10 +3395,11 @@
     return true;
   }
 
-  /* Se guarda al pasar de pregunta. No hay corrección visible hasta el final. */
+  /* Se guarda al pasar de pregunta ( también al cambiar una respuesta ya dada).
+     No hay corrección visible hasta el final. */
   function thexAnswer() {
     var q = THEORY_EXAM.questions[thexState.i];
-    if (!q || thexState.checked) return;
+    if (!q) return;
     var given;
     if (q.type === 'choice') given = thexState.draft.choice;
     else if (q.type === 'multi') given = thexState.draft.multi.slice();
@@ -3409,7 +3408,6 @@
     thexState.answers[thexState.i] = {
       correct: thexCorrect(q, given), given: given, type: q.type
     };
-    thexState.checked = true;
     thexSave();
   }
 
@@ -3450,6 +3448,74 @@
     return nav;
   }
 
+  /* ---------- Apoyos visuales para mapas y preguntas de análisis ---------- */
+  var THEX_DIRS = {
+    norte: { arrow: '↑', label: 'Norte' },
+    este: { arrow: '→', label: 'Este' },
+    sur: { arrow: '↓', label: 'Sur' },
+    oeste: { arrow: '←', label: 'Oeste' }
+  };
+  var THEX_CELLS = {
+    '.': { cls: 'floor', glyph: '', name: 'Suelo' },
+    R: { cls: 'robot', glyph: '', name: 'Chispa' },
+    F: { cls: 'flag', glyph: '🏁', name: 'Bandera' },
+    '*': { cls: 'star', glyph: '⭐', name: 'Estrella' },
+    '#': { cls: 'wall', glyph: '🧱', name: 'Pared' }
+  };
+
+  function thexVisual(q) {
+    var v = q.visual;
+    if (!v) return null;
+    var box = h('div', { class: 'tex-visual tex-visual--' + v.kind });
+    var title = v.kind === 'map' ? '🗺️ Mapa del tablero'
+      : v.kind === 'code' ? '🔍 Código para analizar' : '🧭 Brújula de Chispa';
+    box.appendChild(h('p', { class: 'tex-visual__title' }, title));
+
+    if (v.kind === 'map') {
+      var grid = h('div', { class: 'tex-map' });
+      (v.rows || []).forEach(function (row) {
+        var line = h('div', { class: 'tex-map__row' });
+        row.split('').forEach(function (ch) {
+          var cell = THEX_CELLS[ch] || THEX_CELLS['.'];
+          var glyph = ch === 'R' ? (THEX_DIRS[v.dir] || THEX_DIRS.este).arrow : cell.glyph;
+          line.appendChild(h('span', {
+            class: 'tex-map__cell is-' + cell.cls, title: cell.name
+          }, glyph));
+        });
+        grid.appendChild(line);
+      });
+      box.appendChild(grid);
+      var legend = ['→ Chispa', '🏁 bandera', '⭐ estrella', '🧱 pared'];
+      if (v.dir) legend.push('mira al ' + v.dir);
+      if (v.note) legend.push(v.note);
+      box.appendChild(h('p', { class: 'tex-visual__legend' }, legend.join(' · ')));
+    } else if (v.kind === 'code') {
+      var pre = h('div', { class: 'tex-code' });
+      (v.lines || []).forEach(function (line, idx) {
+        pre.appendChild(h('div', { class: 'tex-code__line' }, [
+          h('span', { class: 'tex-code__num' }, String(idx + 1)),
+          h('code', {}, line.replace(/····/g, '    ') || ' ')
+        ]));
+      });
+      box.appendChild(pre);
+    } else if (v.kind === 'dir') {
+      var compass = h('div', { class: 'tex-compass' });
+      [['norte', '↑'], ['este', '→'], ['sur', '↓'], ['oeste', '←']].forEach(function (d) {
+        compass.appendChild(h('div', {
+          class: 'tex-compass__dir' + (v.from === d[0] ? ' is-from' : '')
+        }, [
+          h('span', { class: 'tex-compass__arrow' }, d[1]),
+          h('span', {}, THEX_DIRS[d[0]].label)
+        ]));
+      });
+      box.appendChild(compass);
+      box.appendChild(h('p', { class: 'tex-visual__legend' },
+        'Chispa mira al ' + (THEX_DIRS[v.from] ? THEX_DIRS[v.from].label : 'este')
+        + (v.turn ? ' · va a girar a la ' + v.turn : '')));
+    }
+    return box;
+  }
+
   function thexBuildDrag(q, host) {
     var bank = h('div', { class: 'tex-bank' });
     var slots = h('div', { class: 'tex-slots' });
@@ -3475,7 +3541,7 @@
     }
 
     function assign(slotId, itemId) {
-      if (thexState.checked || !itemId) return;
+      if (!itemId) return;
       Object.keys(thexState.draft.drag).forEach(function (k) {
         if (thexState.draft.drag[k] === itemId) delete thexState.draft.drag[k];
       });
@@ -3490,7 +3556,6 @@
         h('span', { class: 'tex-slot__value' }, 'Suelta aquí la orden')
       ]);
       slot.addEventListener('click', function () {
-        if (thexState.checked) return;
         var id = thexState.draft.drag[s.id];
         if (id && !thexState.selectedChip) { delete thexState.draft.drag[s.id]; refresh(); return; }
         assign(s.id, thexState.selectedChip);
@@ -3501,7 +3566,6 @@
     q.bank.forEach(function (item) {
       var chip = h('div', { class: 'tex-chip', 'data-item': item.id, tabindex: '0', role: 'button' }, item.text);
       chip.addEventListener('pointerdown', function (ev) {
-        if (thexState.checked) return;
         var sx = ev.clientX, sy = ev.clientY, ghost = null, moved = false;
         function move(e) {
           if (!moved && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) {
@@ -3531,7 +3595,6 @@
         document.addEventListener('pointerup', up);
       });
       chip.addEventListener('click', function () {
-        if (thexState.checked) return;
         thexState.selectedChip = item.id;
         refresh();
       });
@@ -3577,52 +3640,89 @@
     card.appendChild(h('p', { class: 'kicker' }, q.topic + ' · ' + (q.kind === 'caso' ? 'Caso práctico' : 'Teoría')));
     card.appendChild(h('h2', { class: 'tex-prompt' }, q.prompt));
 
+    var visual = thexVisual(q);
+    if (visual) card.appendChild(visual);
+
     var area = h('div', { class: 'tex-area' });
     if (q.type === 'choice' || q.type === 'multi') {
       var help = q.type === 'multi'
-        ? 'Elige todas las respuestas correctas y pulsa Siguiente.'
-        : 'Elige una respuesta y pulsa Siguiente.';
+        ? 'Toca las respuestas que quieras marcar. Toca una marcada para quitarla.'
+        : 'Toca una respuesta para marcarla. Puedes cambiarla tocando otra.';
       area.appendChild(h('p', { class: 'tex-instruction' }, help));
+      var counter = h('p', { class: 'tex-pick-count' });
+      if (q.type === 'multi') area.appendChild(counter);
+
+      var syncChoices = function () {
+        q.options.forEach(function (opt) {
+          var node = area.querySelector('.tex-opt[data-opt="' + opt.id + '"]');
+          if (!node) return;
+          var on = q.type === 'choice'
+            ? thexState.draft.choice === opt.id
+            : thexState.draft.multi.indexOf(opt.id) >= 0;
+          node.classList.toggle('is-selected', on);
+          node.setAttribute('aria-pressed', on ? 'true' : 'false');
+          var mark = node.querySelector('.tex-mark');
+          if (mark) mark.textContent = on ? '✓' : (q.type === 'multi' ? '□' : '○');
+        });
+        if (q.type === 'multi') {
+          var nMarked = thexState.draft.multi.length;
+          counter.textContent = nMarked
+            ? nMarked + ' marcada' + (nMarked === 1 ? '' : 's')
+            : 'Ninguna marcada todavía';
+          counter.classList.toggle('has-picks', nMarked > 0);
+        }
+      };
+
       q.options.forEach(function (opt) {
-        var selected = q.type === 'choice'
-          ? thexState.draft.choice === opt.id
-          : thexState.draft.multi.indexOf(opt.id) >= 0;
         var b = h('button', {
-          class: 'tex-opt' + (selected ? ' is-selected' : '') + (thexState.checked ? ' is-locked' : ''),
-          type: 'button', 'data-opt': opt.id
-        }, opt.text);
+          class: 'tex-opt tex-opt--' + q.type,
+          type: 'button', 'data-opt': opt.id, 'aria-pressed': 'false'
+        }, [
+          h('span', { class: 'tex-mark', 'aria-hidden': 'true' }, q.type === 'multi' ? '□' : '○'),
+          h('span', { class: 'tex-opt__text' }, opt.text),
+          h('span', { class: 'tex-opt__badge', 'aria-hidden': 'true' }, 'Elegida')
+        ]);
         b.addEventListener('click', function () {
-          if (thexState.checked) return;
           if (q.type === 'choice') {
             thexState.draft.choice = opt.id;
-            area.querySelectorAll('.tex-opt').forEach(function (x) {
-              x.classList.toggle('is-selected', x.getAttribute('data-opt') === opt.id);
-            });
           } else {
             var arr = thexState.draft.multi;
             var idx = arr.indexOf(opt.id);
             if (idx >= 0) arr.splice(idx, 1); else arr.push(opt.id);
-            b.classList.toggle('is-selected', arr.indexOf(opt.id) >= 0);
           }
+          syncChoices();
         });
         area.appendChild(b);
       });
+      syncChoices();
     } else if (q.type === 'tf') {
-      area.appendChild(h('p', { class: 'tex-instruction' }, '¿Es verdadera o falsa esta afirmación?'));
+      area.appendChild(h('p', { class: 'tex-instruction' },
+        'Toca Verdadero o Falso. Puedes cambiarla tocando la otra.'));
+      var syncTf = function () {
+        area.querySelectorAll('.tex-tf').forEach(function (x) {
+          var on = thexState.draft.tf === (x.getAttribute('data-tf') === 'true');
+          x.classList.toggle('is-selected', on);
+          x.setAttribute('aria-pressed', on ? 'true' : 'false');
+          var mark = x.querySelector('.tex-mark');
+          if (mark) mark.textContent = on ? '✓' : '○';
+        });
+      };
       [true, false].forEach(function (value) {
         var b = h('button', {
-          class: 'tex-tf' + (thexState.draft.tf === value ? ' is-selected' : '') + (thexState.checked ? ' is-locked' : ''),
-          type: 'button', 'data-tf': value ? 'true' : 'false'
-        }, value ? '✅ Verdadero' : '❌ Falso');
+          class: 'tex-tf', type: 'button', 'data-tf': value ? 'true' : 'false',
+          'aria-pressed': 'false'
+        }, [
+          h('span', { class: 'tex-mark', 'aria-hidden': 'true' }, '○'),
+          h('span', {}, value ? 'Verdadero' : 'Falso'),
+          h('span', { class: 'tex-opt__badge', 'aria-hidden': 'true' }, 'Elegida')
+        ]);
         b.addEventListener('click', function () {
-          if (thexState.checked) return;
           thexState.draft.tf = value;
-          area.querySelectorAll('.tex-tf').forEach(function (x) {
-            x.classList.toggle('is-selected', x.getAttribute('data-tf') === (value ? 'true' : 'false'));
-          });
+          syncTf();
         });
         area.appendChild(b);
       });
+      syncTf();
     } else {
       thexBuildDrag(q, area);
     }

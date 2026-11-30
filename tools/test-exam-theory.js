@@ -28,6 +28,24 @@ TYPES.forEach(function (type) {
     type + ': 5 casos prácticos');
 });
 
+var withVisual = 0;
+qs.forEach(function (q) {
+  if (!q.visual) return;
+  withVisual += 1;
+  check(['map', 'code', 'dir'].indexOf(q.visual.kind) >= 0, q.id + ': tipo de apoyo visual válido');
+  if (q.visual.kind === 'map') {
+    check(Array.isArray(q.visual.rows) && q.visual.rows.length > 0, q.id + ': filas del mapa');
+    q.visual.rows.forEach(function (row) {
+      check(/^[R.F*#]+$/.test(row), q.id + ': símbolos válidos en el mapa');
+    });
+  } else if (q.visual.kind === 'code') {
+    check(Array.isArray(q.visual.lines) && q.visual.lines.length > 0, q.id + ': líneas de código');
+  } else {
+    check(['norte', 'este', 'sur', 'oeste'].indexOf(q.visual.from) >= 0, q.id + ': dirección inicial de la brújula');
+  }
+});
+check(withVisual >= 28, 'al menos 28 preguntas llevan apoyo visual (hay ' + withVisual + ')');
+
 qs.forEach(function (q) {
   var tag = q.id;
   check(TYPES.indexOf(q.type) >= 0, tag + ': tipo válido');

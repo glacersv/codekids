@@ -283,12 +283,20 @@ conocimientos de teoría y situaciones de programación con **40 preguntas**:
 | 21-30 | 5 de teoría + 5 casos | Verdadero / Falso |
 | 31-40 | 5 de teoría + 5 casos | Arrastrar y soltar tarjetas de código |
 
+Las preguntas de mapas y análisis llevan un **apoyo visual**: tableros con
+Chispa (→), la bandera (🏁), estrellas (⭐) y paredes (🧱), fragmentos de código
+con su indentación y una brújula con la dirección actual. Así se puede razonar
+sobre el caso sin adivinar qué describe el enunciado.
+
 No hay botón **Comprobar** ni corrección visible mientras se responde: cada
-respuesta se guarda al pulsar **Siguiente**. Las tarjetas se pueden arrastrar
-con el dedo o el ratón (y también se pueden tocar y luego tocar la casilla).
-Un navegador de 40 botones permite saltar a cualquier pregunta; los aciertos
-se guardan en `codekids.exam-theory.v1`. Solo al final se muestran el puntaje
-sobre 40, el desglose por tipo y un repaso de las preguntas falladas.
+respuesta se guarda al pulsar **Siguiente**. La selección se ve con una marca
+✓ y una etiqueta «Elegida», y se puede cambiar las veces que haga falta: al
+volver a una pregunta respondida no queda bloqueada. En las de varias
+respuestas se indica cuántas llevas marcadas. Las tarjetas se arrastran con el
+dedo o el ratón (o se tocan y luego se toca la casilla). Un navegador de 40
+botones permite saltar a cualquier pregunta; los aciertos se guardan en
+`codekids.exam-theory.v1`. Solo al final se muestran el puntaje sobre 40, el
+desglose por tipo y un repaso de las preguntas falladas.
 
 ---
 

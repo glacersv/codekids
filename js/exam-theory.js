@@ -35,6 +35,7 @@
     {
       id: 't02', type: 'choice', kind: 'caso', topic: 'Direcciones',
       prompt: 'Chispa mira hacia el este y ejecuta chispa.girar_derecha(). ¿Hacia dónde mira ahora?',
+      visual: { kind: 'dir', from: 'este', turn: 'derecha' },
       options: [o('a', 'Norte'), o('b', 'Sur'), o('c', 'Oeste'), o('d', 'Este')],
       answer: 'b',
       explain: 'Girar a la derecha desde el este apunta al sur. Girar no cambia la casilla, solo la dirección.'
@@ -42,6 +43,7 @@
     {
       id: 't03', type: 'choice', kind: 'teoria', topic: 'Bucles',
       prompt: '¿Qué hace for i in range(3):?',
+      visual: { kind: 'code', lines: ['for i in range(3):', '    chispa.avanzar()'] },
       options: [
         o('a', 'Repite 3 veces las líneas indentadas debajo.'),
         o('b', 'Avanza 3 casillas automáticamente.'),
@@ -54,6 +56,7 @@
     {
       id: 't04', type: 'choice', kind: 'caso', topic: 'Secuencias',
       prompt: 'El mapa es .R..F y Chispa mira al este. El programa tiene dos chispa.avanzar(). ¿Qué ocurre?',
+      visual: { kind: 'map', rows: ['.R..F'], dir: 'este' },
       options: [
         o('a', 'Llega a la bandera y gana.'),
         o('b', 'Se queda una casilla antes de la bandera.'),
@@ -66,6 +69,7 @@
     {
       id: 't05', type: 'choice', kind: 'teoria', topic: 'Sintaxis',
       prompt: '¿Para qué sirven los espacios al inicio (indentación) después de for ...:?',
+      visual: { kind: 'code', lines: ['for i in range(3):', '····chispa.avanzar()'] },
       options: [
         o('a', 'Para indicar qué líneas se repiten.'),
         o('b', 'Para hacer más rápido el robot.'),
@@ -78,6 +82,7 @@
     {
       id: 't06', type: 'choice', kind: 'caso', topic: 'Condicionales',
       prompt: 'El programa tiene if chispa.hay_pared(): con chispa.girar_derecha() indentado. No hay pared al frente. ¿Qué hace Chispa?',
+      visual: { kind: 'code', lines: ['if chispa.hay_pared():', '····chispa.girar_derecha()'] },
       options: [
         o('a', 'Gira de todos modos.'),
         o('b', 'No gira; continúa con la siguiente orden.'),
@@ -102,6 +107,7 @@
     {
       id: 't08', type: 'choice', kind: 'caso', topic: 'Depuración',
       prompt: 'Chispa está en (1,1) mirando al este y hay pared en (2,1). Ejecuta for i in range(4): con chispa.avanzar() indentado. ¿Qué pasa?',
+      visual: { kind: 'map', rows: ['R#'], dir: 'este', note: 'Chispa en (1,1) · pared en (2,1)' },
       options: [
         o('a', 'Avanza 4 casillas.'),
         o('b', 'Choca en el primer avance y se detiene.'),
@@ -126,6 +132,7 @@
     {
       id: 't10', type: 'choice', kind: 'caso', topic: 'Meta',
       prompt: 'Chispa pisó la bandera, pero queda una estrella sin recoger. ¿Qué dice el motor?',
+      visual: { kind: 'map', rows: ['R.F*'], dir: 'este' },
       options: [
         o('a', 'Gana igual.'),
         o('b', 'No gana: debe recoger todas las estrellas.'),
@@ -153,6 +160,7 @@
     {
       id: 't12', type: 'multi', kind: 'caso', topic: 'Direcciones',
       prompt: 'Chispa mira al este y quiere mirar al norte. ¿Qué sirve?',
+      visual: { kind: 'dir', from: 'este', turn: 'izquierda' },
       options: [
         o('a', 'chispa.girar_izquierda()'),
         o('b', 'Tres chispa.girar_derecha()'),
@@ -165,6 +173,7 @@
     {
       id: 't13', type: 'multi', kind: 'teoria', topic: 'Bucles',
       prompt: '¿Cuáles formas escriben un bucle?',
+      visual: { kind: 'code', lines: ['for i in range(5):', '····chispa.avanzar()'] },
       options: [
         o('a', 'for i in range(5):'),
         o('b', 'repetir 3 veces:'),
@@ -177,6 +186,7 @@
     {
       id: 't14', type: 'multi', kind: 'caso', topic: 'Secuencias',
       prompt: 'Hay una estrella 3 casillas al frente. ¿Qué programas la recogen?',
+      visual: { kind: 'map', rows: ['R..*'], dir: 'este' },
       options: [
         o('a', 'Tres chispa.avanzar() seguidos.'),
         o('b', 'for i in range(3): con un chispa.avanzar() indentado.'),
@@ -189,6 +199,7 @@
     {
       id: 't15', type: 'multi', kind: 'teoria', topic: 'Sintaxis',
       prompt: '¿Cuáles de estos son errores en el código?',
+      visual: { kind: 'code', lines: ['for i in range(3)', 'chispa.avanzar()'] },
       options: [
         o('a', 'Escribir avanzar sin paréntesis.'),
         o('b', 'Olvidar los dos puntos en for i in range(3)'),
@@ -201,6 +212,7 @@
     {
       id: 't16', type: 'multi', kind: 'caso', topic: 'Condicionales',
       prompt: 'Con if chispa.hay_pared(): y chispa.girar_derecha() indentado, ¿qué afirmaciones son correctas?',
+      visual: { kind: 'code', lines: ['if chispa.hay_pared():', '····chispa.girar_derecha()'] },
       options: [
         o('a', 'El giro se ejecuta solo si hay pared al frente.'),
         o('b', 'Si no hay pared, esa orden se salta.'),
@@ -213,6 +225,7 @@
     {
       id: 't17', type: 'multi', kind: 'teoria', topic: 'Depuración',
       prompt: '¿Qué ayuda a evitar que Chispa choque?',
+      visual: { kind: 'map', rows: ['R#'], dir: 'este' },
       options: [
         o('a', 'Revisar el mapa antes de escribir.'),
         o('b', 'Usar if chispa.hay_pared():'),
@@ -225,6 +238,7 @@
     {
       id: 't18', type: 'multi', kind: 'caso', topic: 'Direcciones',
       prompt: 'Chispa mira al sur y necesita mirar al norte. ¿Qué funciona?',
+      visual: { kind: 'dir', from: 'sur', turn: 'izquierda' },
       options: [
         o('a', 'Dos chispa.girar_izquierda().'),
         o('b', 'Dos chispa.girar_derecha().'),
@@ -250,6 +264,7 @@
     {
       id: 't20', type: 'multi', kind: 'caso', topic: 'Estrellas',
       prompt: 'Hay 3 estrellas seguidas en línea recta. ¿Qué programas las recogen?',
+      visual: { kind: 'map', rows: ['R***'], dir: 'este' },
       options: [
         o('a', 'Tres chispa.avanzar().'),
         o('b', 'for i in range(3): con un avanzar dentro.'),
@@ -282,30 +297,35 @@
     {
       id: 't24', type: 'tf', kind: 'caso', topic: 'Meta',
       prompt: 'Si Chispa llega a la bandera pero falta una estrella, gana igual.',
+      visual: { kind: 'map', rows: ['R.F*'], dir: 'este' },
       answer: false,
       explain: 'Falso: hay que llegar a la bandera con todas las estrellas recogidas.'
     },
     {
       id: 't25', type: 'tf', kind: 'teoria', topic: 'Bucles',
       prompt: 'for i in range(4): ejecuta su cuerpo 4 veces.',
+      visual: { kind: 'code', lines: ['for i in range(4):', '····chispa.avanzar()'] },
       answer: true,
       explain: 'Sí: el número entre paréntesis indica cuántas vueltas da el bucle.'
     },
     {
       id: 't26', type: 'tf', kind: 'caso', topic: 'Paredes',
       prompt: 'Con una pared al frente, chispa.avanzar() hace que Chispa choque y el programa se detenga.',
+      visual: { kind: 'map', rows: ['R#'], dir: 'este' },
       answer: true,
       explain: 'Sí: el motor detecta la pared, marca el choque y termina la ejecución.'
     },
     {
       id: 't27', type: 'tf', kind: 'teoria', topic: 'Sintaxis',
       prompt: 'La indentación no importa dentro de un bucle.',
+      visual: { kind: 'code', lines: ['for i in range(3):', '····chispa.avanzar()'] },
       answer: false,
       explain: 'Falso: sin indentación el motor no sabe qué líneas pertenecen al bucle.'
     },
     {
       id: 't28', type: 'tf', kind: 'caso', topic: 'Condicionales',
       prompt: 'Con if chispa.hay_pared(): y un giro indentado, el giro ocurre cuando hay pared al frente.',
+      visual: { kind: 'code', lines: ['if chispa.hay_pared():', '····chispa.girar_derecha()'] },
       answer: true,
       explain: 'Sí: el cuerpo de ese if se ejecuta cuando la condición «hay pared» es verdadera.'
     },
@@ -318,6 +338,7 @@
     {
       id: 't30', type: 'tf', kind: 'caso', topic: 'Órdenes',
       prompt: 'Girar a la izquierda y después avanzar cambia la dirección y también la casilla de Chispa.',
+      visual: { kind: 'dir', from: 'este', turn: 'izquierda' },
       answer: true,
       explain: 'Sí: el giro cambia la dirección y el avance cambia la posición.'
     },
@@ -326,6 +347,7 @@
     {
       id: 't31', type: 'drag', kind: 'teoria', topic: 'Bucles',
       prompt: 'Completa el bucle para que Chispa avance 3 veces.',
+      visual: { kind: 'code', lines: ['for i in range(3):', '····?'] },
       slots: [
         { id: 'linea1', label: 'Línea 1', answer: 'for3' },
         { id: 'linea2', label: 'Línea 2 (indentada)', answer: 'mv' }
@@ -337,6 +359,7 @@
     {
       id: 't32', type: 'drag', kind: 'caso', topic: 'Direcciones',
       prompt: 'Chispa mira al este y tiene una pared justo al frente. Arrastra la orden para girar hacia el sur.',
+      visual: { kind: 'map', rows: ['R#'], dir: 'este' },
       slots: [{ id: 'giro', label: 'Orden', answer: 'rt' }],
       bank: [o('rt', 'chispa.girar_derecha()'), o('lf', 'chispa.girar_izquierda()'), o('mv', 'chispa.avanzar()'), o('ifw', 'if chispa.hay_pared():')],
       answer: { giro: 'rt' },
@@ -356,6 +379,7 @@
     {
       id: 't34', type: 'drag', kind: 'caso', topic: 'Estrellas',
       prompt: 'Hay una estrella 2 casillas al frente. Arrastra la orden que permite recogerla al pisarla.',
+      visual: { kind: 'map', rows: ['R.*'], dir: 'este' },
       slots: [{ id: 'orden', label: 'Orden', answer: 'mv' }],
       bank: [o('mv', 'chispa.avanzar()'), o('rt', 'chispa.girar_derecha()'), o('lf', 'chispa.girar_izquierda()'), o('com', '# comentario')],
       answer: { orden: 'mv' },
@@ -364,6 +388,7 @@
     {
       id: 't35', type: 'drag', kind: 'teoria', topic: 'Condicionales',
       prompt: 'Arrastra la línea que pregunta si Chispa tiene una pared al frente.',
+      visual: { kind: 'map', rows: ['R#'], dir: 'este' },
       slots: [{ id: 'cond', label: 'Condición', answer: 'ifw' }],
       bank: [o('ifw', 'if chispa.hay_pared():'), o('for3', 'for i in range(3):'), o('mv', 'chispa.avanzar()'), o('rt', 'chispa.girar_derecha()')],
       answer: { cond: 'ifw' },
@@ -372,6 +397,7 @@
     {
       id: 't36', type: 'drag', kind: 'caso', topic: 'Secuencias',
       prompt: 'Chispa debe girar a la derecha y luego avanzar. Arrastra las dos órdenes en orden.',
+      visual: { kind: 'code', lines: ['Paso 1: ?', 'Paso 2: ?'] },
       slots: [
         { id: 'paso1', label: 'Paso 1', answer: 'rt' },
         { id: 'paso2', label: 'Paso 2', answer: 'mv' }
@@ -383,6 +409,7 @@
     {
       id: 't37', type: 'drag', kind: 'teoria', topic: 'Condicionales',
       prompt: 'Pon primero la condición y después la orden que se ejecuta si hay pared.',
+      visual: { kind: 'code', lines: ['if chispa.hay_pared():', '····?'] },
       slots: [
         { id: 'cond', label: 'Condición', answer: 'ifw' },
         { id: 'dentro', label: 'Orden dentro (indentada)', answer: 'rt' }
@@ -394,6 +421,7 @@
     {
       id: 't38', type: 'drag', kind: 'caso', topic: 'Direcciones',
       prompt: 'Chispa mira al norte y quiere mirar al este. Arrastra la orden correcta.',
+      visual: { kind: 'dir', from: 'norte', turn: 'derecha' },
       slots: [{ id: 'giro', label: 'Orden', answer: 'rt' }],
       bank: [o('rt', 'chispa.girar_derecha()'), o('lf', 'chispa.girar_izquierda()'), o('mv', 'chispa.avanzar()'), o('for3', 'for i in range(3):')],
       answer: { giro: 'rt' },
@@ -402,6 +430,7 @@
     {
       id: 't39', type: 'drag', kind: 'teoria', topic: 'Bucles',
       prompt: 'Dentro de for i in range(3):, arrastra la línea que se ejecutará en cada vuelta.',
+      visual: { kind: 'code', lines: ['for i in range(3):', '····?'] },
       slots: [{ id: 'cuerpo', label: 'Cuerpo indentado', answer: 'mv' }],
       bank: [o('mv', 'chispa.avanzar()'), o('for4', 'for i in range(4):'), o('ifw', 'if chispa.hay_pared():'), o('com', '# comentario')],
       answer: { cuerpo: 'mv' },
@@ -410,6 +439,7 @@
     {
       id: 't40', type: 'drag', kind: 'caso', topic: 'Secuencias',
       prompt: 'Completa el programa que avanza 4 casillas con un bucle.',
+      visual: { kind: 'code', lines: ['for i in range(4):', '····?'] },
       slots: [
         { id: 'bucle', label: 'Bucle', answer: 'for4' },
         { id: 'cuerpo', label: 'Cuerpo indentado', answer: 'mv' }
