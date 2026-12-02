@@ -28,6 +28,11 @@ Además de las lecciones y los retos, incluye:
   pistas, sin botones de ayuda); al ejecutar, las flechas dibujan el recorrido
   de Chispa hasta la bandera. El resultado (aciertos, casillas recorridas y
   código) se guarda en el navegador con la clave `codekids.exam.v1`.
+- **Evaluación «Laberinto dinámico»** (`#/laberinto-dinamico`): 4 ejercicios de
+  código puro con objetos que cambian mientras Chispa se mueve. El alumno puede
+  apartar una pared, bajar o subir un puente y abrir o cerrar una puerta. La
+  ruta objetivo combina flechas y acciones; el resultado se guarda en
+  `codekids.dynamic-exam.v1`.
 - **Apoyos de atención**: barra AHORA / DESPUÉS, temporizador visual de 10
   minutos, modo calma y sonido apagado por defecto.
 
@@ -106,6 +111,17 @@ Comprueba los 4 tableros de 10 × 10, que cada código de referencia se pueda
 digitar y que Chispa recoja todas las estrellas y llegue a la meta. Al terminar
 imprime un resumen como `RESULTADO: 90 bien, 0 mal`.
 
+### Laberinto dinámico
+
+```bash
+node tools/test-dynamic-exam.js
+```
+
+Comprueba los 4 laberintos con objetos dinámicos, que el código de referencia
+se pueda digitar, que la pared, el puente y la puerta cambien de estado y que
+Chispa llegue a la meta sin modificar el tablero inicial. Al terminar imprime
+`RESULTADO: 109 bien, 0 mal`.
+
 ### Evaluación interactiva de teoría
 
 ```bash
@@ -114,7 +130,7 @@ node tools/test-exam-theory.js
 
 Valida las 40 preguntas: 10 de opción múltiple, 10 de varias respuestas,
 10 de verdadero/falso y 10 de arrastrar y soltar, con 5 preguntas de teoría y
-5 casos prácticos en cada bloque. Al terminar imprime `RESULTADO: 538 bien, 0 mal`.
+5 casos prácticos en cada bloque. Al terminar imprime `RESULTADO: 610 bien, 0 mal`.
 
 ### Modo Aventura
 
@@ -140,7 +156,7 @@ Necesita **Chrome** instalado. Simula lo que hace un alumno: elige lección,
 arma bloques, ejecuta, responde la predicción, revisa el progreso y gana el
 mundo 1 del Modo Aventura. También comprueba que la capa visual esté activa y
 que el tablero se anime. Falla si hay errores de JavaScript. Deja capturas en
-`shots/`. Hoy pasa con **45 bien, 0 mal**.
+`shots/`. Hoy pasa con **108 bien, 0 mal**.
 
 > El script detecta solo la raíz del repo y la ruta de Chrome; no necesita
 > configuración. Para validar el contenido alcanza con
@@ -161,6 +177,7 @@ codekids/
 │   ├── missions.js         # los retos (cuadrículas, paletas, soluciones)
 │   ├── lessons.js          # las lecciones (Lee → Ejemplo → Retos)
 │   ├── exam.js             # evaluación: 4 tableros de 10x10 y soluciones de referencia
+│   ├── dynamic-exam.js     # laberinto dinámico: pared, puente y puerta
 │   ├── exam-theory.js      # evaluación interactiva: 40 preguntas de 4 tipos
 │   ├── quest.js            # motor del Modo Aventura (sensores, acciones, 8 mundos)
 │   ├── quest-fx.js         # capa visual Canvas 2D: tint, partículas, rim, viñeta
@@ -168,6 +185,7 @@ codekids/
 ├── tools/
 │   ├── test-missions.js    # pruebas de contenido (node)
 │   ├── test-exam.js        # pruebas de la evaluación de 4 ejercicios (node)
+│   ├── test-dynamic-exam.js # pruebas del laberinto dinámico (node)
 │   ├── test-exam-theory.js # pruebas de las 40 preguntas interactivas (node)
 │   ├── test-quest.js       # pruebas de los 8 mundos (node)
 │   └── browser-check.mjs   # prueba de humo en Chrome
@@ -181,7 +199,8 @@ codekids/
 Las pantallas se cambian por la URL con `#`. Ejemplos ya disponibles:
 `#/aventura`, `#/aventura/q1` … `#/aventura/q8`, `#/reto/m1`, `#/reto/py1`,
 `#/reto/py4`, `#/reto/space1`, `#/evaluacion/1` … `#/evaluacion/4`,
-`#/evaluacion/final`, `#/evaluacion-teoria/1` … `#/evaluacion-teoria/40`,
+`#/evaluacion/final`, `#/laberinto-dinamico/1` … `#/laberinto-dinamico/4`,
+`#/laberinto-dinamico/final`, `#/evaluacion-teoria/1` … `#/evaluacion-teoria/40`,
 `#/evaluacion-teoria/final`, `#/libre` y `#/studio`. Podés pegarlas directamente
 en la barra del navegador para proyectar una pantalla concreta. Los enlaces
 compartidos desde el Estudio tienen el formato `#/studio/<código-en-base64>` y se
@@ -267,6 +286,50 @@ Los ejercicios y sus respuestas de referencia viven en `js/exam.js`. El código
 que acepta el editor es el mismo Python-like de los retos:
 `chispa.avanzar()`, `chispa.girar_izquierda()`, `chispa.girar_derecha()`,
 `for i in range(n):` e `if chispa.hay_pared():`.
+
+---
+
+## Evaluación · Laberinto dinámico
+
+Se abre desde «🧩 Evaluación · Laberinto dinámico» del inicio o con
+`#/laberinto-dinamico/1` (también `#/laberinto-dinamico/4` y
+`#/laberinto-dinamico/final`). Son 4 ejercicios con el mismo editor de texto
+puro: sin paleta de bloques, sin pistas y sin botones de ayuda. Los tableros sí
+cambian de tamaño y contienen objetos que se modifican durante la ejecución.
+
+| Ejercicio | Objeto que practica |
+|---|---|
+| 1 · La pared que se aparta | `chispa.mover_pared()` |
+| 2 · El puente que sube y baja | `chispa.bajar_puente()` y `chispa.subir_puente()` |
+| 3 · La puerta que se cierra | `chispa.abrir_puerta()` y `chispa.cerrar_puerta()` |
+| 4 · El laberinto dinámico | Los tres objetos en una sola ruta |
+
+La ruta objetivo se dibuja antes de escribir código con flechas numeradas y con
+iconos en las casillas donde hay que actuar: `↔` mover pared, `⇩` bajar puente,
+`⇧` subir puente, `🔓` abrir puerta y `🔒` cerrar puerta. Al ejecutar, la ruta
+verde y la animación muestran el cambio de cada objeto.
+
+Las órdenes actúan sobre la casilla que está justo delante de Chispa. Se pueden
+usar solas o dentro de un condicional:
+
+```python
+if chispa.hay_pared():
+    chispa.mover_pared()
+chispa.avanzar()
+```
+
+Símbolos del tablero dinámico:
+
+| Símbolo | Significado |
+|---|---|
+| `W` | pared móvil (bloquea hasta que se aparta) |
+| `~` | puente arriba (bloquea) |
+| `=` | puente abajo (deja pasar) |
+| `D` | puerta cerrada (bloquea) |
+| `d` | puerta abierta (deja pasar) |
+
+Los ejercicios y sus soluciones de referencia viven en `js/dynamic-exam.js`.
+El avance y el código se guardan con la clave `codekids.dynamic-exam.v1`.
 
 ---
 

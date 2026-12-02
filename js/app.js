@@ -12,6 +12,7 @@
   var MISSIONS = window.CodeKids.MISSIONS;
   var LESSONS = window.CodeKids.LESSONS;
   var EXAM = window.CodeKids.EXAM;
+  var DYNAMIC_EXAM = window.CodeKids.DYNAMIC_EXAM;
   var THEORY_EXAM = window.CodeKids.THEORY_EXAM;
 
   var STORE_KEY = 'codekids.v3';
@@ -285,7 +286,7 @@
   function showView(name) {
     if (S.attentionTimer) { clearInterval(S.attentionTimer); S.attentionTimer = null; }
     S.view = name;
-    ['home', 'lesson', 'mission', 'progress', 'quiz', 'theory', 'exam', 'examTheory', 'dict', 'quest'].forEach(function (v) {
+    ['home', 'lesson', 'mission', 'progress', 'quiz', 'theory', 'exam', 'dynamicExam', 'examTheory', 'dict', 'quest'].forEach(function (v) {
       var node = document.getElementById('view-' + v);
       if (node) node.hidden = (v !== name);
     });
@@ -691,6 +692,7 @@
       btn('🗺️ Modo Aventura (8 mundos)', 'btn--primary home__nav-btn', openQuest),
       btn('📖 Teoría & Evaluación', 'btn--soft home__nav-btn', function () { renderTheory(); showView('theory'); }),
       btn('📝 Evaluación · La ruta de Chispa', 'btn--soft home__nav-btn', function () { openExam(0); }),
+      btn('🧩 Evaluación · Laberinto dinámico', 'btn--soft home__nav-btn', function () { openDynamicExam(0); }),
       btn('🧠 Evaluación de teoría · 40 preguntas', 'btn--soft home__nav-btn', function () { openTheoryExam(0); }),
       btn('📚 Diccionario de Sentencias', 'btn--soft home__nav-btn', function () { renderDict(); showView('dict'); }),
       btn('🧩 Rompecabezas & Repaso', 'btn--soft home__nav-btn', function () { renderQuiz(); showView('quiz'); }),
@@ -1058,12 +1060,54 @@
     setTimeout(function () { if (item.parentNode) item.parentNode.removeChild(item); }, 420);
   }
 
+  /* Pinta el estado de los objetos dinámicos de una foto: paredes móviles,
+     puentes arriba/abajo y puertas abiertas/cerradas. */
+  function syncDynamicBoard(bag, f) {
+    if (!bag || !f || !bag.level || !bag.level.dynamic) return;
+    var walls = f.walls || bag.level.walls || {};
+    var objects = f.objects || bag.level.objects || {};
+    var icons = { wall: '🧱', bridge: '🌉', door: '🚪' };
+
+    for (var y = 0; y < bag.level.h; y++) {
+      for (var x = 0; x < bag.level.w; x++) {
+        var tile = bag.cells[y] && bag.cells[y][x];
+        if (!tile) continue;
+        var k = E.key(x, y);
+        tile.classList.toggle('tile--wall', walls[k] === true);
+        tile.classList.remove('dyn-cell', 'dyn-cell--wall', 'dyn-cell--bridge', 'dyn-cell--door',
+          'is-down', 'is-up', 'is-open', 'is-closed');
+        var old = tile.querySelectorAll('.dyn-object');
+        for (var oi = 0; oi < old.length; oi++) old[oi].parentNode.removeChild(old[oi]);
+      }
+    }
+
+    Object.keys(objects).forEach(function (k) {
+      var obj = objects[k];
+      var tile = bag.cells[obj.y] && bag.cells[obj.y][obj.x];
+      if (!tile) return;
+      tile.classList.add('dyn-cell', 'dyn-cell--' + obj.type);
+      if (obj.type === 'bridge') tile.classList.add(obj.down ? 'is-down' : 'is-up');
+      if (obj.type === 'door') tile.classList.add(obj.open ? 'is-open' : 'is-closed');
+      var label = obj.type === 'wall' ? 'Pared móvil'
+        : obj.type === 'bridge' ? (obj.down ? 'Puente abajo: puedes pasar' : 'Puente arriba: bloquea')
+        : (obj.open ? 'Puerta abierta: puedes pasar' : 'Puerta cerrada: bloquea');
+      tile.appendChild(h('span', {
+        class: 'dyn-object dyn-object--' + obj.type +
+          (obj.type === 'bridge' ? (obj.down ? ' is-down' : ' is-up') : '') +
+          (obj.type === 'door' ? (obj.open ? ' is-open' : ' is-closed') : ''),
+        title: label,
+        'aria-label': label
+      }, icons[obj.type] || '•'));
+    });
+  }
+
   function applyFrame(bag, f, prev, opts) {
     opts = opts || {};
     if (!f || !bag || !bag.robot) return;
 
     if (f.effect === 'move' && prev) addTrail(bag, prev.x, prev.y, f.dir);
     place(bag, f.x, f.y, f.dir, false);
+    syncDynamicBoard(bag, f);
 
     if (f.collect && f.collect.length) {
       f.collect.forEach(function (k) { eatStar(bag, k); });
@@ -2031,6 +2075,16 @@
         out += pad + 'chispa.girar_izquierda()\n';
       } else if (b.type === 'right') {
         out += pad + 'chispa.girar_derecha()\n';
+      } else if (b.type === 'movewall') {
+        out += pad + 'chispa.mover_pared()\n';
+      } else if (b.type === 'bridgedown') {
+        out += pad + 'chispa.bajar_puente()\n';
+      } else if (b.type === 'bridgeup') {
+        out += pad + 'chispa.subir_puente()\n';
+      } else if (b.type === 'dooropen') {
+        out += pad + 'chispa.abrir_puerta()\n';
+      } else if (b.type === 'doorclose') {
+        out += pad + 'chispa.cerrar_puerta()\n';
       }
     });
     return out;
@@ -2060,6 +2114,21 @@
           i++;
         } else if (clean === 'chispa.girar_derecha()' || clean === 'girar_derecha()' || clean === 'derecha()') {
           list.push({ id: uid(), type: 'right' });
+          i++;
+        } else if (clean === 'chispa.mover_pared()' || clean === 'mover_pared()') {
+          list.push({ id: uid(), type: 'movewall' });
+          i++;
+        } else if (clean === 'chispa.bajar_puente()' || clean === 'bajar_puente()') {
+          list.push({ id: uid(), type: 'bridgedown' });
+          i++;
+        } else if (clean === 'chispa.subir_puente()' || clean === 'subir_puente()') {
+          list.push({ id: uid(), type: 'bridgeup' });
+          i++;
+        } else if (clean === 'chispa.abrir_puerta()' || clean === 'abrir_puerta()') {
+          list.push({ id: uid(), type: 'dooropen' });
+          i++;
+        } else if (clean === 'chispa.cerrar_puerta()' || clean === 'cerrar_puerta()') {
+          list.push({ id: uid(), type: 'doorclose' });
           i++;
         } else if (clean === 'if chispa.hay_pared():' || clean === 'if chispa.hay_pared()' || clean === 'si_hay_pared()' || clean === 'si hay pared:') {
           /* El cuerpo indentado pertenece al if. Si es sólo girar a la derecha,
@@ -3309,6 +3378,352 @@
   }
 
   /* ==================================================================
+     EVALUACIÓN · LABERINTO DINÁMICO
+     Objetos que cambian en tiempo real: pared móvil, puente y puerta.
+     Editor de texto puro, igual que la ruta de Chispa.
+     ================================================================== */
+  var DX_KEY = 'codekids.dynamic-exam.v1';
+  var DX_ROUTE_ARROW = '<svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var DX_GLYPHS = ['↑', '→', '↓', '←'];
+  var DX_ACTIONS = {
+    wallmove: { icon: '↔', label: 'mover la pared' },
+    bridgedown: { icon: '⇩', label: 'bajar el puente' },
+    bridgeup: { icon: '⇧', label: 'subir el puente' },
+    dooropen: { icon: '🔓', label: 'abrir la puerta' },
+    doorclose: { icon: '🔒', label: 'cerrar la puerta' }
+  };
+  var dxState = null;
+
+  function dxLoadAnswers() {
+    try {
+      var raw = window.localStorage.getItem(DX_KEY);
+      var data = raw ? JSON.parse(raw) : null;
+      if (data && Array.isArray(data.answers)) return data.answers;
+    } catch (e) { /* file:// o almacenamiento bloqueado */ }
+    return [];
+  }
+
+  function dxSaveAnswers() {
+    try {
+      window.localStorage.setItem(DX_KEY, JSON.stringify({ answers: dxState.answers }));
+    } catch (e) { /* la evaluación sigue funcionando */ }
+  }
+
+  function dxReset() {
+    dxState = {
+      i: 0,
+      answers: dxLoadAnswers(),
+      frames: [],
+      idx: 0,
+      result: null,
+      playing: false,
+      board: null,
+      timer: null,
+      route: []
+    };
+  }
+
+  function restartDynamicExam() {
+    try { window.localStorage.removeItem(DX_KEY); } catch (e) {}
+    dxReset();
+    openDynamicExam(0);
+  }
+
+  function openDynamicExam(index) {
+    if (!DYNAMIC_EXAM || !DYNAMIC_EXAM.exercises.length) return;
+    if (!dxState) dxReset();
+    clearTimeout(dxState.timer);
+    dxState.playing = false;
+    dxState.i = Math.max(0, Math.min(DYNAMIC_EXAM.exercises.length, Number(index) || 0));
+    renderDynamicExam();
+  }
+
+  /* Ruta de referencia: mezcla flechas de movimiento y acciones sobre objetos. */
+  function dxRoute(level, solution) {
+    var events = [];
+    var moves = 0;
+    var prev = null;
+    var res = E.run(level, solution, { maxSteps: 400 });
+    res.frames.forEach(function (f) {
+      if (f.effect === 'move' && prev) {
+        moves += 1;
+        events.push({ kind: 'move', x: prev.x, y: prev.y, dir: f.dir, step: moves });
+      } else if (DX_ACTIONS[f.effect]) {
+        events.push({
+          kind: 'action',
+          x: f.x,
+          y: f.y,
+          effect: f.effect,
+          icon: DX_ACTIONS[f.effect].icon,
+          label: DX_ACTIONS[f.effect].label
+        });
+      }
+      prev = f;
+    });
+    return events;
+  }
+
+  function drawDxRoute(bag, events) {
+    if (!bag) return;
+    (events || []).forEach(function (e) {
+      var tile = bag.cells[e.y] && bag.cells[e.y][e.x];
+      if (!tile) return;
+      if (e.kind === 'move') {
+        var el = h('div', { class: 'dx-route' }, [
+          h('div', { class: 'dx-route__arrow', html: DX_ROUTE_ARROW }),
+          h('span', { class: 'dx-route__num' }, String(e.step))
+        ]);
+        el.querySelector('.dx-route__arrow').style.transform = 'rotate(' + (e.dir * 90) + 'deg)';
+        tile.appendChild(el);
+      } else {
+        tile.appendChild(h('span', {
+          class: 'dx-route__action',
+          title: e.label,
+          'aria-label': e.label
+        }, e.icon));
+      }
+    });
+  }
+
+  function dxRouteText(events) {
+    return (events || []).map(function (e) {
+      return e.kind === 'move' ? (DX_GLYPHS[e.dir] || '↑') : e.icon;
+    }).join(' ');
+  }
+
+  function dxStatus(node, kind, icon, text) {
+    if (!node) return;
+    node.className = 'dx-status' + (kind === 'ok' ? ' is-ok' : kind === 'error' ? ' is-error' : '');
+    node.textContent = icon + ' ' + text;
+  }
+
+  function renderDynamicExam() {
+    var host = $('#dynamic-exam-root');
+    if (!host) return;
+    showView('dynamicExam');
+    clear(host);
+
+    var total = DYNAMIC_EXAM.exercises.length;
+    var top = h('div', { class: 'topbar' }, [
+      backBtn(function () {
+        clearTimeout(dxState.timer);
+        dxState.playing = false;
+        showView('home');
+        renderHome();
+      }),
+      h('div', { class: 'topbar__mid' }, [
+        h('p', { class: 'eyebrow' }, 'Evaluación · solo código · objetos en movimiento'),
+        h('h1', { class: 'topbar__title' }, 'El laberinto dinámico')
+      ]),
+      h('div', { class: 'topbar__tools' }, [
+        dxState.i < total ? h('span', { class: 'chip' }, 'Ejercicio ' + (dxState.i + 1) + ' de ' + total) : null,
+        iconBtn('🔄', 'Reiniciar evaluación', restartDynamicExam)
+      ])
+    ]);
+    host.appendChild(top);
+
+    if (dxState.i >= total) {
+      renderDxSummary(host);
+      syncHash('#/laberinto-dinamico/final');
+      return;
+    }
+
+    var e = DYNAMIC_EXAM.exercises[dxState.i];
+    var level = E.parseLevel({ grid: e.grid, startDir: e.startDir, solution: e.solution });
+    S.mission = null;
+    dxState.route = dxRoute(level, e.solution);
+    var saved = dxState.answers[dxState.i];
+
+    var boardEl = h('div', { class: 'board dx-board', id: 'dx-board' });
+    var statusEl = h('div', {
+      class: 'dx-status', id: 'dx-status', role: 'status', 'aria-live': 'polite'
+    }, 'Las flechas y los iconos muestran la ruta. Escribe el código y ejecútalo para cambiar el laberinto.');
+
+    var area = h('textarea', {
+      id: 'dx-code',
+      class: 'exam-code dx-code',
+      spellcheck: 'false',
+      autocapitalize: 'off',
+      autocomplete: 'off',
+      placeholder: '# Escribe aquí tus órdenes con Python'
+    });
+    area.value = saved && typeof saved.code === 'string' ? saved.code : '';
+
+    var errEl = h('div', { class: 'exam-error', id: 'dx-error', hidden: 'hidden' });
+    var runBtn = h('button', { class: 'btn btn--primary', id: 'dx-run', type: 'button' }, '▶ Ejecutar laberinto');
+    var nextBtn = h('button', { class: 'btn btn--soft', id: 'dx-next', type: 'button' },
+      dxState.i + 1 < total ? 'Siguiente ejercicio →' : 'Ver resultado final 🏆');
+
+    host.appendChild(h('div', { class: 'dx-grid' }, [
+      h('section', { class: 'dx-panel' }, [
+        h('p', { class: 'kicker' }, e.concept),
+        h('h2', { class: 'dx-title' }, e.title),
+        h('p', { class: 'dx-goal' }, e.goal),
+        boardEl,
+        h('div', { class: 'dx-route-line' }, [
+          h('b', {}, 'Ruta marcada: '),
+          h('span', {}, dxRouteText(dxState.route))
+        ]),
+        h('div', { class: 'dx-legend' }, [
+          h('span', {}, '↔ Mover pared'),
+          h('span', {}, '⇩ Bajar puente'),
+          h('span', {}, '⇧ Subir puente'),
+          h('span', {}, '🔓 Abrir puerta'),
+          h('span', {}, '🔒 Cerrar puerta')
+        ]),
+        statusEl
+      ]),
+      h('aside', { class: 'dx-editor' }, [
+        h('h2', { class: 'dx-title' }, '⌨️ Tu código'),
+        h('p', { class: 'dx-note' }, 'Sin bloques: las órdenes nuevas cambian los objetos del laberinto mientras Chispa se mueve.'),
+        area,
+        errEl,
+        h('div', { class: 'exam-actions' }, [runBtn, nextBtn])
+      ])
+    ]));
+
+    dxState.board = mountBoard(level, boardEl);
+    markExamTiles(dxState.board);
+    drawDxRoute(dxState.board, dxState.route);
+    syncDynamicBoard(dxState.board, { walls: level.walls, objects: level.objects });
+
+    runBtn.addEventListener('click', function () { runDynamicExam(level, area, errEl, statusEl, runBtn); });
+    nextBtn.addEventListener('click', dxNext);
+    syncHash('#/laberinto-dinamico/' + (dxState.i + 1));
+  }
+
+  function runDynamicExam(level, area, errEl, statusEl, runBtn) {
+    if (dxState.playing) return;
+    clearTimeout(dxState.timer);
+    var parsed = parsePython(area.value || '');
+
+    if (parsed.errors.length || !parsed.program.length) {
+      errEl.hidden = false;
+      errEl.textContent = parsed.errors.length
+        ? '⚠️ Línea ' + parsed.errors[0].line + ': sintaxis no válida. Corrígela para ejecutar.'
+        : '✋ Escribe al menos una orden antes de ejecutar.';
+      dxStatus(statusEl, 'error', '⌨️', 'El código todavía no se puede ejecutar.');
+      Sound.error();
+      return;
+    }
+    errEl.hidden = true;
+
+    var result = E.run(level, parsed.program, { maxSteps: 400 });
+    if (result.result === 'error') {
+      dxStatus(statusEl, 'error', '⚠️', 'El programa es demasiado largo. Prueba con un bucle.');
+      Sound.error();
+      return;
+    }
+
+    dxState.frames = result.frames;
+    dxState.idx = 0;
+    dxState.result = result;
+    dxState.playing = true;
+    runBtn.disabled = true;
+
+    dxState.board = mountBoard(level, $('#dx-board'));
+    markExamTiles(dxState.board);
+    drawDxRoute(dxState.board, dxState.route || []);
+    applyFrame(dxState.board, result.frames[0], null, { highlight: false });
+    dxStatus(statusEl, 'info', '▶️', 'Chispa está recorriendo el laberinto y cambiando los objetos…');
+    dxTick(statusEl, runBtn);
+  }
+
+  function dxTick(statusEl, runBtn) {
+    var frames = dxState.frames;
+    if (dxState.idx >= frames.length - 1) { finishDxRun(statusEl, runBtn); return; }
+    var effect = frames[dxState.idx].effect;
+    var delay = effect === 'turn' ? 180 : effect === 'think' ? 200 : effect === 'bump' ? 460 : 230;
+    if (effect === 'wallmove' || effect === 'bridgedown' || effect === 'bridgeup' ||
+        effect === 'dooropen' || effect === 'doorclose') delay = 480;
+    if (document.body.classList.contains('calm')) delay = Math.max(120, delay - 60);
+    dxState.timer = setTimeout(function () {
+      if (!dxState.playing) return;
+      dxState.idx += 1;
+      applyFrame(dxState.board, frames[dxState.idx], frames[dxState.idx - 1], { highlight: false });
+      if (dxState.idx >= frames.length - 1) finishDxRun(statusEl, runBtn);
+      else dxTick(statusEl, runBtn);
+    }, delay);
+  }
+
+  function finishDxRun(statusEl, runBtn) {
+    if (!dxState.playing) return;
+    dxState.playing = false;
+    dxState.timer = null;
+    runBtn.disabled = false;
+
+    var r = dxState.result;
+    var moves = r.frames.filter(function (f) { return f.effect === 'move'; }).length;
+    var area = $('#dx-code');
+    var passed = r.result === 'win';
+    dxState.answers[dxState.i] = { code: area ? area.value : '', passed: passed, steps: moves };
+    dxSaveAnswers();
+
+    if (passed) {
+      var flag = dxState.board.level.flag;
+      var tile = dxState.board.cells[flag.y] && dxState.board.cells[flag.y][flag.x];
+      if (tile) tile.classList.add('is-reached');
+      dxStatus(statusEl, 'ok', '✅', '¡Laberinto resuelto! Chispa cambió los objetos, recorrió ' + moves + ' casillas y llegó a la meta.');
+      Sound.win();
+      return;
+    }
+
+    var msg;
+    if (r.result === 'bump') msg = 'Chispa chocó con una pared, un puente o una puerta cerrada. Revisa qué objeto debía cambiar antes de avanzar.';
+    else if (r.remaining > 0 && r.onFlag) msg = 'Chispa llegó a la bandera, pero faltaban ' + r.remaining + ' estrellas.';
+    else msg = 'Chispa se detuvo antes de la meta. Revisa el orden de las órdenes.';
+    dxStatus(statusEl, 'error', '🔎', msg + ' Casillas recorridas: ' + moves + '.');
+    Sound.bump();
+  }
+
+  function dxNext() {
+    clearTimeout(dxState.timer);
+    dxState.playing = false;
+    var area = $('#dx-code');
+    if (area) {
+      var prev = dxState.answers[dxState.i] || {};
+      var unchanged = prev.code === area.value;
+      dxState.answers[dxState.i] = {
+        code: area.value,
+        passed: !!(unchanged && prev.passed),
+        steps: unchanged ? (prev.steps || 0) : 0
+      };
+      dxSaveAnswers();
+    }
+    dxState.i += 1;
+    renderDynamicExam();
+  }
+
+  function renderDxSummary(host) {
+    var total = DYNAMIC_EXAM.exercises.length;
+    var score = dxState.answers.filter(function (a) { return !!(a && a.passed); }).length;
+    var card = h('div', { class: 'exam-summary dx-summary' }, [
+      h('p', { class: 'kicker' }, 'Evaluación finalizada'),
+      h('h2', {}, score === total ? '🏆 ¡Laberinto dominado!' : '📝 Resultado del laberinto dinámico'),
+      h('div', { class: 'exam-score' }, score + ' / ' + total + ' laberintos resueltos'),
+      h('p', { class: 'dx-goal' }, score === total
+        ? 'Chispa apartó paredes, movió puentes y abrió puertas en los cuatro tableros.'
+        : 'Puedes repetir la evaluación para intentar los laberintos que faltaron.')
+    ]);
+
+    var list = h('div', { class: 'exam-summary__list' });
+    DYNAMIC_EXAM.exercises.forEach(function (e, i) {
+      var a = dxState.answers[i] || {};
+      list.appendChild(h('div', { class: 'exam-summary__row' + (a.passed ? ' is-ok' : '') }, [
+        h('span', {}, a.passed ? '✅' : '⬜'),
+        h('span', {}, e.title),
+        h('span', {}, a.passed ? (a.steps + ' casillas') : 'sin meta')
+      ]));
+    });
+    card.appendChild(list);
+    card.appendChild(h('div', { class: 'exam-actions' }, [
+      btn('Repetir evaluación', 'btn--soft', restartDynamicExam),
+      btn('Volver al inicio', 'btn--primary', function () { showView('home'); renderHome(); })
+    ]));
+    host.appendChild(card);
+  }
+
+  /* ==================================================================
      EVALUACIÓN INTERACTIVA DE TEORÍA · 40 preguntas
      Opción múltiple, varias respuestas, verdadero/falso y arrastrar.
      ================================================================== */
@@ -3942,6 +4357,14 @@
         ? (EXAM ? EXAM.exercises.length : 0)
         : (parseInt(parts[1], 10) || 1) - 1;
       openExam(examIndex);
+      return true;
+    }
+    if (key === 'laberinto-dinamico' || key === 'evaluacion-dinamica' || key === 'dinamica') {
+      if (!DYNAMIC_EXAM) return false;
+      var dxIndex = parts[1] === 'final'
+        ? DYNAMIC_EXAM.exercises.length
+        : (parseInt(parts[1], 10) || 1) - 1;
+      openDynamicExam(dxIndex);
       return true;
     }
     if (key === 'evaluacion-teoria' || key === 'teoria-evaluacion' || key === 'examen-teoria') {

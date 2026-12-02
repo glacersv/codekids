@@ -20,6 +20,7 @@ require('../js/engine.js'); // missions.js espera CodeKids.Engine en globalThis
 const { LESSONS } = require('../js/lessons.js');
 const { MISSIONS } = require('../js/missions.js');
 const { exercises: EXAM_EXERCISES } = require('../js/exam.js');
+const { exercises: DYNAMIC_EXERCISES } = require('../js/dynamic-exam.js');
 const { questions: THEORY_QUESTIONS } = require('../js/exam-theory.js');
 
 let pass = 0, fail = 0;
@@ -410,6 +411,66 @@ try {
   ok('avanza al ejercicio 2', await js('!!document.querySelector("#exam-code") && location.hash === "#/evaluacion/2"'));
   await goto('#/evaluacion/final', '.exam-summary');
   ok('el resumen final muestra la nota', (await js('document.querySelector(".exam-score").textContent') || '').includes('1 / 4'));
+
+  /* ---------- 8b. Evaluación del laberinto dinámico ---------- */
+  await js('localStorage.removeItem("codekids.dynamic-exam.v1"); true');
+  await goto('#/laberinto-dinamico/1', '#dx-board .robot');
+  ok('el laberinto dinámico muestra su tablero de 64 casillas',
+    await js('document.querySelectorAll("#dx-board .tile").length') === 64);
+  ok('el laberinto no tiene bloques ni pistas',
+    await js('document.querySelectorAll("#dynamic-exam-root .pblock, #dynamic-exam-root .chip--hint").length') === 0);
+  ok('el único editor del laberinto es de texto',
+    await js('document.querySelectorAll("#dynamic-exam-root textarea").length') === 1);
+  ok('hay 4 ejercicios dinámicos', DYNAMIC_EXERCISES.length === 4);
+  ok('la pared móvil se ve en el tablero',
+    await js('!!document.querySelector("#dx-board .dyn-object--wall")'));
+  ok('la ruta objetivo muestra sus 5 pasos',
+    await js('document.querySelectorAll("#dx-board .dx-route").length') === 5);
+  ok('la ruta objetivo incluye la acción sobre la pared',
+    await js('document.querySelectorAll("#dx-board .dx-route__action").length') === 1);
+  ok('la ruta también se lista con flechas y acciones', await js(`(function(){
+    var t = document.querySelector('.dx-route-line');
+    return !!t && t.textContent.indexOf('→') >= 0 && t.textContent.indexOf('↔') >= 0;
+  })()`));
+
+  await js(`(function(){
+    var t = document.querySelector('#dx-code');
+    t.value = ${JSON.stringify(DYNAMIC_EXERCISES[0].code)};
+    document.querySelector('#dx-run').click();
+    return true;
+  })()`);
+  const dxWon = await waitFor(() => js(`(function(){
+    var el = document.querySelector('#dx-status');
+    return el && el.textContent.indexOf('Laberinto resuelto') >= 0;
+  })()`), 15000);
+  ok('el código dinámico lleva a Chispa a la meta', dxWon);
+  ok('la ruta del alumno queda dibujada', await js('document.querySelectorAll("#dx-board .trail").length') > 0);
+  ok('la pared móvil cambió de casilla al ejecutar', await js(`(function(){
+    var before = document.querySelector('#dx-board .tile[data-x="3"][data-y="3"]');
+    var after = document.querySelector('#dx-board .tile[data-x="3"][data-y="4"]');
+    return !!before && !!after && !before.classList.contains('dyn-cell--wall') &&
+      after.classList.contains('dyn-cell--wall');
+  })()`));
+  ok('la meta dinámica se marca como alcanzada',
+    await js('!!document.querySelector("#dx-board .tile--goal.is-reached")'));
+  ok('el resultado dinámico se guarda', await js(
+    'JSON.parse(localStorage.getItem("codekids.dynamic-exam.v1") || "{}").answers[0].passed === true'));
+  await shot('check-laberinto-dinamico');
+
+  await goto('#/laberinto-dinamico/2', '#dx-board .robot');
+  ok('el ejercicio 2 muestra el puente', await js('!!document.querySelector("#dx-board .dyn-cell--bridge")'));
+  await goto('#/laberinto-dinamico/3', '#dx-board .robot');
+  ok('el ejercicio 3 muestra la puerta', await js('!!document.querySelector("#dx-board .dyn-cell--door")'));
+  await goto('#/laberinto-dinamico/4', '#dx-board .robot');
+  ok('el ejercicio 4 reúne pared, puente y puerta', await js(
+    'document.querySelectorAll("#dx-board .dyn-cell--wall, #dx-board .dyn-cell--bridge, #dx-board .dyn-cell--door").length === 3'));
+
+  await js('document.querySelector("#dx-next").click(); true');
+  ok('avanza dentro del laberinto dinámico',
+    await js('location.hash === "#/laberinto-dinamico/final" || location.hash === "#/laberinto-dinamico/5"'));
+  await goto('#/laberinto-dinamico/final', '.dx-summary');
+  ok('el resumen del laberinto muestra la nota', (await js(
+    'document.querySelector(".exam-score").textContent') || '').includes('1 / 4'));
 
   /* ---------- 9. Evaluación interactiva de teoría: 40 preguntas, 4 tipos ---------- */
   await js('localStorage.removeItem("codekids.exam-theory.v1"); true');

@@ -9,6 +9,11 @@
      { id, type:'right' }
      { id, type:'ifwall' }            si hay pared adelante -> gira a la derecha
      { id, type:'repeat', times:n, do:[ ...bloques... ] }
+     { id, type:'movewall' }          empuja la pared móvil de adelante
+     { id, type:'bridgedown' }        baja el puente de adelante (deja pasar)
+     { id, type:'bridgeup' }          sube el puente de adelante (bloquea)
+     { id, type:'dooropen' }          abre la puerta de adelante
+     { id, type:'doorclose' }         cierra la puerta de adelante
 
    Ejecutar un programa produce "frames": una foto del estado por cada
    paso. La interfaz sólo reproduce frames, así que la simulación es
@@ -35,9 +40,60 @@
 
   function key(x, y) { return x + ',' + y; }
 
+  function cloneMap(map) {
+    var copy = {};
+    if (map) {
+      for (var k in map) {
+        if (Object.prototype.hasOwnProperty.call(map, k)) copy[k] = map[k];
+      }
+    }
+    return copy;
+  }
+
+  function cloneObjects(objects) {
+    var copy = {};
+    if (objects) {
+      for (var k in objects) {
+        if (!Object.prototype.hasOwnProperty.call(objects, k)) continue;
+        var obj = objects[k];
+        copy[k] = {
+          type: obj.type,
+          x: obj.x,
+          y: obj.y,
+          down: !!obj.down,
+          open: !!obj.open
+        };
+      }
+    }
+    return copy;
+  }
+
+  function cloneLevel(level) {
+    var copy = {
+      w: level.w,
+      h: level.h,
+      walls: cloneMap(level.walls),
+      objects: cloneObjects(level.objects),
+      stars: [],
+      starAt: {},
+      flag: level.flag ? { x: level.flag.x, y: level.flag.y } : null,
+      start: { x: level.start.x, y: level.start.y, dir: level.start.dir },
+      par: level.par,
+      dynamic: !!level.dynamic
+    };
+    (level.stars || []).forEach(function (s) {
+      var star = { x: s.x, y: s.y };
+      copy.stars.push(star);
+      copy.starAt[key(s.x, s.y)] = star;
+    });
+    return copy;
+  }
+
   /* ------------------------------------------------------------------
      Niveles
      Caracteres: '#' pared · '.' piso · 'R' robot · '*' estrella · 'F' bandera
+     Dinámicos: 'W' pared móvil · '~' puente arriba · '=' puente abajo
+                'D' puerta cerrada · 'd' puerta abierta
      ------------------------------------------------------------------ */
   function parseLevel(mission) {
     var rows = mission.grid;
@@ -49,10 +105,12 @@
       w: w,
       h: h,
       walls: {},
+      objects: {},
       stars: [],
       starAt: {},
       flag: null,
-      start: { x: 0, y: 0, dir: 1 }
+      start: { x: 0, y: 0, dir: 1 },
+      dynamic: false
     };
 
     for (var y = 0; y < h; y++) {
@@ -70,10 +128,22 @@
           if (ch === 'F') level.walls[key(x, y)] = level.walls[key(x, y)] || false;
         } else if (ch === 'R') {
           level.start = { x: x, y: y, dir: START_DIRS[mission.startDir] || 1 };
+        } else if (ch === 'W') {
+          level.objects[key(x, y)] = { type: 'wall', x: x, y: y, down: false, open: false };
+          level.walls[key(x, y)] = true;
+        } else if (ch === '~' || ch === '=') {
+          var bridge = { type: 'bridge', x: x, y: y, down: ch === '=', open: false };
+          level.objects[key(x, y)] = bridge;
+          level.walls[key(x, y)] = !bridge.down;
+        } else if (ch === 'D' || ch === 'd') {
+          var door = { type: 'door', x: x, y: y, down: false, open: ch === 'd' };
+          level.objects[key(x, y)] = door;
+          level.walls[key(x, y)] = !door.open;
         }
       }
     }
     level.start.dir = START_DIRS[mission.startDir] || level.start.dir || 1;
+    level.dynamic = Object.keys(level.objects).length > 0;
 
     /* Cuántos bloques se necesitan como mínimo según la solución de referencia. */
     level.par = mission.solution ? countBlocks(mission.solution) : null;
@@ -153,7 +223,9 @@
       path: null,
       index: -1,
       collect: [],
-      facing: DIRS[level.start.dir].name
+      facing: DIRS[level.start.dir].name,
+      walls: cloneMap(level.walls),
+      objects: cloneObjects(level.objects)
     };
   }
 
@@ -178,8 +250,11 @@
     var blocks = countBlocks(program);
     var stats = { blocks: blocks, steps: 0, loop: false, cond: false };
 
+    /* El mundo se clona: ejecutar no debe cambiar el tablero que ve el alumno
+       ni la ruta de referencia que se dibuja antes de escribir código. */
+    var world = cloneLevel(level);
     var ex = expand(program, maxSteps);
-    var first = snapshot(level);
+    var first = snapshot(world);
 
     if (!ex.ok) {
       return {
@@ -187,7 +262,7 @@
         reason: 'too-long',
         frames: [first],
         stats: stats,
-        remaining: level.stars.length,
+        remaining: world.stars.length,
         onFlag: false
       };
     }
@@ -198,18 +273,114 @@
         reason: 'empty',
         frames: [first],
         stats: stats,
-        remaining: level.stars.length,
+        remaining: world.stars.length,
         onFlag: false
       };
     }
 
-    var st = { x: level.start.x, y: level.start.y, dir: level.start.dir };
+    var st = { x: world.start.x, y: world.start.y, dir: world.start.dir };
     var remaining = {};
-    level.stars.forEach(function (s) { remaining[key(s.x, s.y)] = s; });
+    world.stars.forEach(function (s) { remaining[key(s.x, s.y)] = s; });
     var frames = [first];
     var result = 'incomplete';
     var hit = null;
     var active = {};   // condicionales activos por ruta
+
+    /* Cada foto lleva el estado de paredes, puentes y puertas para que la
+       animación pueda mostrar los cambios objeto por objeto. */
+    function shot(effect, path, index, extra) {
+      var f = frame(st, effect, path, index, extra);
+      f.walls = cloneMap(world.walls);
+      f.objects = cloneObjects(world.objects);
+      return f;
+    }
+
+    function ahead() {
+      var d = DIRS[st.dir];
+      var x = st.x + d.x;
+      var y = st.y + d.y;
+      return { x: x, y: y, key: key(x, y) };
+    }
+
+    function freeForWall(x, y) {
+      if (!inside(world, x, y)) return false;
+      var k = key(x, y);
+      if (k === key(st.x, st.y)) return false;
+      if (world.walls[k] === true || world.objects[k]) return false;
+      if (world.starAt[k]) return false;
+      if (world.flag && world.flag.x === x && world.flag.y === y) return false;
+      return true;
+    }
+
+    function moveWall(path, index) {
+      var cell = ahead();
+      var obj = world.objects[cell.key];
+      if (!obj || obj.type !== 'wall') {
+        frames.push(shot('think', path, index, { dynamic: 'wall-none' }));
+        return;
+      }
+      var facing = DIRS[st.dir];
+      var side = DIRS[(st.dir + 1) % 4];
+      var tries = [
+        { x: obj.x + side.x, y: obj.y + side.y, side: 'right' },
+        { x: obj.x - side.x, y: obj.y - side.y, side: 'left' },
+        { x: obj.x + facing.x, y: obj.y + facing.y, side: 'forward' }
+      ];
+      var to = null;
+      for (var t = 0; t < tries.length; t++) {
+        if (freeForWall(tries[t].x, tries[t].y)) { to = tries[t]; break; }
+      }
+      if (!to) {
+        frames.push(shot('think', path, index, { dynamic: 'wall-stuck' }));
+        return;
+      }
+      delete world.walls[cell.key];
+      delete world.objects[cell.key];
+      obj.x = to.x;
+      obj.y = to.y;
+      var nextKey = key(to.x, to.y);
+      world.walls[nextKey] = true;
+      world.objects[nextKey] = obj;
+      frames.push(shot('wallmove', path, index, {
+        dynamic: 'wall', from: cell.key, to: nextKey, side: to.side
+      }));
+    }
+
+    function setBridge(down, path, index) {
+      var cell = ahead();
+      var obj = world.objects[cell.key];
+      if (!obj || obj.type !== 'bridge') {
+        frames.push(shot('think', path, index, { dynamic: 'bridge-none' }));
+        return;
+      }
+      if (!!obj.down === !!down) {
+        frames.push(shot('think', path, index, { dynamic: 'bridge-same' }));
+        return;
+      }
+      obj.down = !!down;
+      world.walls[cell.key] = !obj.down;
+      frames.push(shot(down ? 'bridgedown' : 'bridgeup', path, index, {
+        dynamic: 'bridge', at: cell.key, state: down ? 'down' : 'up'
+      }));
+    }
+
+    function setDoor(open, path, index) {
+      var cell = ahead();
+      var obj = world.objects[cell.key];
+      if (!obj || obj.type !== 'door') {
+        frames.push(shot('think', path, index, { dynamic: 'door-none' }));
+        return;
+      }
+      if (!!obj.open === !!open) {
+        frames.push(shot('think', path, index, { dynamic: 'door-same' }));
+        return;
+      }
+      obj.open = !!open;
+      world.walls[cell.key] = !obj.open;
+      frames.push(shot(open ? 'dooropen' : 'doorclose', path, index, {
+        dynamic: 'door', at: cell.key, state: open ? 'open' : 'closed'
+      }));
+    }
 
     function blocked(conds) {
       for (var c = 0; c < conds.length; c++) {
@@ -230,7 +401,7 @@
       if (path.length > 1) stats.loop = true;
       var skip = blocked(conds);
       if (skip && step.type !== 'ifwall') {
-        frames.push(frame(st, 'think', path, i, { conditional: 'skip' }));
+        frames.push(shot('think', path, i, { conditional: 'skip' }));
         continue;
       }
 
@@ -239,8 +410,8 @@
           var d = DIRS[st.dir];
           var nx = st.x + d.x;
           var ny = st.y + d.y;
-          if (isWall(level, nx, ny)) {
-            frames.push(frame(st, 'bump', path, i));
+          if (isWall(world, nx, ny)) {
+            frames.push(shot('bump', path, i));
             result = 'bump';
             hit = { path: path, x: nx, y: ny };
             break outer;
@@ -252,48 +423,63 @@
             collected.push(kk);
             delete remaining[kk];
           }
-          frames.push(frame(st, 'move', path, i, { collect: collected }));
+          frames.push(shot('move', path, i, { collect: collected }));
 
           var left = Object.keys(remaining).length;
-          if (level.flag && st.x === level.flag.x && st.y === level.flag.y && left === 0) {
+          if (world.flag && st.x === world.flag.x && st.y === world.flag.y && left === 0) {
             result = 'win';
-            frames.push(frame(st, 'win', path, i));
+            frames.push(shot('win', path, i));
             break outer;
           }
           break;
         }
         case 'left':
           st.dir = (st.dir + 3) % 4;
-          frames.push(frame(st, 'turn', path, i));
+          frames.push(shot('turn', path, i));
           break;
         case 'right':
           st.dir = (st.dir + 1) % 4;
-          frames.push(frame(st, 'turn', path, i));
+          frames.push(shot('turn', path, i));
+          break;
+        case 'movewall':
+          moveWall(path, i);
+          break;
+        case 'bridgedown':
+          setBridge(true, path, i);
+          break;
+        case 'bridgeup':
+          setBridge(false, path, i);
+          break;
+        case 'dooropen':
+          setDoor(true, path, i);
+          break;
+        case 'doorclose':
+          setDoor(false, path, i);
           break;
         case 'ifwall': {
           stats.cond = true;
           var dd = DIRS[st.dir];
           var px = st.x + dd.x;
           var py = st.y + dd.y;
-          var wall = isWall(level, px, py);
+          var wall = isWall(world, px, py);
           if (step.hasBody) {
             active[step.guard] = wall;
-            frames.push(frame(st, 'think', path, i, { conditional: wall ? 'wall' : 'clear' }));
+            frames.push(shot('think', path, i, { conditional: wall ? 'wall' : 'clear' }));
           } else if (wall) {
             st.dir = (st.dir + 1) % 4;
-            frames.push(frame(st, 'turn', path, i, { conditional: 'wall' }));
+            frames.push(shot('turn', path, i, { conditional: 'wall' }));
           } else {
-            frames.push(frame(st, 'think', path, i, { conditional: 'clear' }));
+            frames.push(shot('think', path, i, { conditional: 'clear' }));
           }
           break;
         }
         default:
-          frames.push(frame(st, 'noop', path, i));
+          frames.push(shot('noop', path, i));
       }
     }
 
     var remainingCount = Object.keys(remaining).length;
-    var onFlag = !!(level.flag && st.x === level.flag.x && st.y === level.flag.y);
+    var onFlag = !!(world.flag && st.x === world.flag.x && st.y === world.flag.y);
 
     if (result === 'incomplete') {
       if (remainingCount > 0 && !onFlag) result = 'incomplete';
@@ -308,7 +494,12 @@
       stats: stats,
       remaining: remainingCount,
       onFlag: onFlag,
-      hit: hit
+      hit: hit,
+      final: {
+        x: st.x, y: st.y, dir: st.dir,
+        walls: cloneMap(world.walls),
+        objects: cloneObjects(world.objects)
+      }
     };
   }
 
@@ -325,6 +516,7 @@
     START_DIRS: START_DIRS,
     key: key,
     parseLevel: parseLevel,
+    cloneLevel: cloneLevel,
     inside: inside,
     isWall: isWall,
     countBlocks: countBlocks,

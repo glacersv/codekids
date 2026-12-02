@@ -2335,6 +2335,187 @@ body.calm .repeat.is-target { box-shadow: 0 0 0 2px var(--sun-d); }
   .exam-code { min-height: 240px; }
 }
 
+/* ---------- Evaluación · Laberinto dinámico ---------- */
+.wrap--dynamic-exam { max-width: 1080px; margin: 0 auto; padding: 18px 14px 40px; }
+.dx-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
+  gap: 18px;
+  align-items: start;
+}
+.dx-panel, .dx-editor {
+  min-width: 0;
+  padding: 16px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-sm);
+}
+.dx-title { margin: 4px 0 10px; color: var(--ink); font-size: 1.05rem; }
+.dx-panel .kicker {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--lav-d);
+  font-size: .72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.dx-goal, .dx-note {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+  font-size: .86rem;
+  line-height: 1.6;
+}
+
+.dx-board {
+  max-width: 600px;
+  margin: 0 auto;
+  border-color: var(--lav-d);
+  aspect-ratio: var(--ar, 1);
+}
+.dx-board .tile--start {
+  box-shadow: inset 0 0 0 3px var(--sun), inset 0 0 0 6px rgba(255, 201, 77, .3);
+}
+.dx-board .tile--goal {
+  box-shadow: inset 0 0 0 3px var(--coral), inset 0 0 0 6px rgba(255, 107, 74, .25);
+}
+.dx-board .tile--goal.is-reached {
+  background: #DFF7EC;
+  box-shadow: inset 0 0 0 4px var(--mint-d);
+}
+
+/* Ruta objetivo: flechas numeradas y acciones sobre objetos. */
+.dx-route {
+  position: absolute;
+  inset: 8%;
+  z-index: 1;
+  pointer-events: none;
+}
+.dx-route__arrow {
+  position: absolute;
+  inset: 0;
+  color: var(--lav-d);
+  opacity: .72;
+}
+.dx-route__arrow svg { width: 100%; height: 100%; }
+.dx-route__num {
+  position: absolute;
+  right: -2px;
+  bottom: -3px;
+  min-width: 13px;
+  padding: 0 2px;
+  background: var(--card);
+  border: 1px solid var(--lav);
+  border-radius: 6px;
+  color: var(--lav-d);
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 12px;
+  text-align: center;
+}
+.dx-route__action {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  min-height: 17px;
+  padding: 0 2px;
+  background: var(--card);
+  border: 1.5px solid var(--lav);
+  border-radius: 6px;
+  color: var(--lav-d);
+  font-size: 10px;
+  line-height: 1;
+  pointer-events: none;
+}
+.dx-board .trail { inset: 26%; z-index: 2; opacity: .9; color: var(--mint-d); }
+.dx-board .trail svg { width: 100%; height: 100%; }
+.dx-board .trail svg path { stroke: var(--mint-d); stroke-width: 3.4; }
+
+/* Objetos dinámicos: se repintan en cada frame de la animación. */
+.dx-board .tile.dyn-cell--wall {
+  box-shadow: inset 0 0 0 2px var(--sun), inset 0 2px 0 rgba(255,255,255,.16), inset 0 -3px 0 rgba(0,0,0,.28);
+}
+.dx-board .tile.dyn-cell--bridge.is-up {
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.14) 0 3px, transparent 3px 12px),
+    #667092;
+  box-shadow: inset 0 0 0 2px var(--sky), inset 0 -3px 0 rgba(0,0,0,.24);
+}
+.dx-board .tile.dyn-cell--bridge.is-down {
+  background: repeating-linear-gradient(90deg, #D8B173 0 8px, #C0924E 8px 16px);
+  box-shadow: inset 0 0 0 2px #9A6C2D, inset 0 2px 0 rgba(255,255,255,.32);
+  border-radius: 4px;
+}
+.dx-board .tile.dyn-cell--door.is-closed {
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 2px, transparent 2px 10px),
+    #B56E45;
+  box-shadow: inset 0 0 0 2px #7B4325, inset 0 -3px 0 rgba(0,0,0,.24);
+  border-radius: 4px;
+}
+.dx-board .tile.dyn-cell--door.is-open {
+  background: #DFF7EC;
+  box-shadow: inset 0 0 0 2px var(--mint);
+  border-radius: 4px;
+}
+.dx-board .dyn-object {
+  position: absolute;
+  inset: 2%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  font-size: clamp(12px, 2.2vw, 24px);
+  line-height: 1;
+  filter: drop-shadow(0 2px 2px rgba(38, 35, 46, .22));
+  pointer-events: none;
+}
+.dx-board .dyn-object--bridge.is-down { font-size: clamp(11px, 1.9vw, 21px); }
+.dx-board .dyn-object.is-open { opacity: .72; }
+
+.dx-route-line {
+  margin: 12px 0 4px;
+  padding: 10px;
+  background: #F3F0FF;
+  border: 1.5px solid var(--lav);
+  border-radius: var(--r-md);
+  color: var(--ink);
+  font-size: .8rem;
+  line-height: 1.8;
+  word-spacing: 4px;
+}
+.dx-route-line b { color: var(--lav-d); }
+.dx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 14px 0;
+  color: var(--muted);
+  font-size: .76rem;
+  font-weight: 800;
+}
+.dx-status {
+  min-height: 58px;
+  padding: 12px;
+  background: var(--paper-2);
+  border-left: 4px solid var(--lav);
+  border-radius: var(--r-md);
+  font-size: .86rem;
+  line-height: 1.6;
+}
+.dx-status.is-ok { border-left-color: var(--mint-d); color: #135B49; }
+.dx-status.is-error { border-left-color: var(--coral-d); color: var(--coral-d); }
+.dx-code { min-height: 380px; }
+
+@media (max-width: 880px) {
+  .dx-grid { grid-template-columns: 1fr; }
+  .dx-code { min-height: 260px; }
+}
+
 /* ---------- Evaluación interactiva de teoría (40 preguntas) ---------- */
 .wrap--exam-theory { max-width: 900px; margin: 0 auto; padding: 18px 14px 40px; }
 .tex-card {
