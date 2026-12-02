@@ -120,7 +120,7 @@ node tools/test-dynamic-exam.js
 Comprueba los 4 laberintos con objetos dinámicos, que el código de referencia
 se pueda digitar, que la pared, el puente y la puerta cambien de estado y que
 Chispa llegue a la meta sin modificar el tablero inicial. Al terminar imprime
-`RESULTADO: 109 bien, 0 mal`.
+`RESULTADO: 121 bien, 0 mal`.
 
 ### Evaluación interactiva de teoría
 
@@ -156,7 +156,7 @@ Necesita **Chrome** instalado. Simula lo que hace un alumno: elige lección,
 arma bloques, ejecuta, responde la predicción, revisa el progreso y gana el
 mundo 1 del Modo Aventura. También comprueba que la capa visual esté activa y
 que el tablero se anime. Falla si hay errores de JavaScript. Deja capturas en
-`shots/`. Hoy pasa con **108 bien, 0 mal**.
+`shots/`. Hoy pasa con **114 bien, 0 mal**.
 
 > El script detecta solo la raíz del repo y la ruta de Chrome; no necesita
 > configuración. Para validar el contenido alcanza con
@@ -294,8 +294,10 @@ que acepta el editor es el mismo Python-like de los retos:
 Se abre desde «🧩 Evaluación · Laberinto dinámico» del inicio o con
 `#/laberinto-dinamico/1` (también `#/laberinto-dinamico/4` y
 `#/laberinto-dinamico/final`). Son 4 ejercicios con el mismo editor de texto
-puro: sin paleta de bloques, sin pistas y sin botones de ayuda. Los tableros sí
-cambian de tamaño y contienen objetos que se modifican durante la ejecución.
+puro: sin paleta de bloques ni pistas interactivas. Cada pantalla incluye una
+guía visible con los comandos del reto, la explicación de qué hace cada uno y
+ejemplos exactos de cómo escribirlos. Los tableros sí cambian de tamaño y
+contienen objetos que se modifican durante la ejecución.
 
 | Ejercicio | Objeto que practica |
 |---|---|
@@ -308,6 +310,11 @@ La ruta objetivo se dibuja antes de escribir código con flechas numeradas y con
 iconos en las casillas donde hay que actuar: `↔` mover pared, `⇩` bajar puente,
 `⇧` subir puente, `🔓` abrir puerta y `🔒` cerrar puerta. Al ejecutar, la ruta
 verde y la animación muestran el cambio de cada objeto.
+
+Debajo del tablero y del editor, la sección **Ayuda de comandos** muestra la
+sintaxis exacta, una explicación breve y ejemplos con la sangría de 4 espacios.
+La lista se adapta a cada ejercicio: el 1 enseña la pared móvil, el 2 el puente,
+el 3 la puerta y el 4 reúne los tres objetos.
 
 Las órdenes actúan sobre la casilla que está justo delante de Chispa. Se pueden
 usar solas o dentro de un condicional:

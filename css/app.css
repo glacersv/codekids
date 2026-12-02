@@ -2511,9 +2511,93 @@ body.calm .repeat.is-target { box-shadow: 0 0 0 2px var(--sun-d); }
 .dx-status.is-error { border-left-color: var(--coral-d); color: var(--coral-d); }
 .dx-code { min-height: 380px; }
 
+/* Ayuda de comandos visible en cada ejercicio. */
+.dx-help {
+  margin-top: 18px;
+  padding: 18px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-sm);
+}
+.dx-help__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+.dx-help__title { margin: 0; color: var(--ink); font-size: 1.02rem; }
+.dx-help__sub {
+  flex: 1 1 460px;
+  margin: 0;
+  color: var(--muted);
+  font-size: .8rem;
+  line-height: 1.55;
+}
+.dx-help__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 14px;
+  align-items: start;
+}
+.dx-help__col {
+  min-width: 0;
+  padding: 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.dx-help__col h3 {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: .76rem;
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.dx-help__row + .dx-help__row { margin-top: 10px; }
+.dx-help__code {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 7px;
+  background: #F3F0FF;
+  border: 1px solid var(--lav);
+  border-radius: 6px;
+  color: var(--lav-d);
+  font-family: Consolas, Monaco, 'Courier New', monospace;
+  font-size: .76rem;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.dx-help__text {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+  font-size: .76rem;
+  line-height: 1.55;
+}
+.dx-help__snippet {
+  margin: 0;
+  padding: 8px 10px;
+  background: #FFFDF5;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  font-family: Consolas, Monaco, 'Courier New', monospace;
+  font-size: .76rem;
+  line-height: 1.7;
+  overflow-x: auto;
+  white-space: pre;
+}
+.dx-help__snippet code { font-family: inherit; }
+.dx-help__snippet + .dx-help__text { margin-bottom: 12px; }
+
 @media (max-width: 880px) {
   .dx-grid { grid-template-columns: 1fr; }
   .dx-code { min-height: 260px; }
+  .dx-help__grid { grid-template-columns: 1fr; }
 }
 
 /* ---------- Evaluación interactiva de teoría (40 preguntas) ---------- */

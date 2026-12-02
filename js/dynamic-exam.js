@@ -41,7 +41,8 @@
         ifw([{ type: 'movewall' }]),
         m(), m(), m(), m()
       ],
-      expect: ['wallmove']
+      expect: ['wallmove'],
+      commands: ['move', 'left', 'right', 'movewall']
     },
     {
       id: 'd2',
@@ -64,7 +65,8 @@
         l(), l(),
         m(), m()
       ],
-      expect: ['bridgedown', 'bridgeup']
+      expect: ['bridgedown', 'bridgeup'],
+      commands: ['move', 'left', 'right', 'bridgedown', 'bridgeup']
     },
     {
       id: 'd3',
@@ -87,7 +89,8 @@
         l(), l(),
         m(), m()
       ],
-      expect: ['dooropen', 'doorclose']
+      expect: ['dooropen', 'doorclose'],
+      commands: ['move', 'left', 'right', 'dooropen', 'doorclose']
     },
     {
       id: 'd4',
@@ -113,7 +116,8 @@
         ifw([{ type: 'dooropen' }]),
         m(), m(), m()
       ],
-      expect: ['wallmove', 'bridgedown', 'dooropen']
+      expect: ['wallmove', 'bridgedown', 'dooropen'],
+      commands: ['move', 'left', 'right', 'movewall', 'bridgedown', 'bridgeup', 'dooropen', 'doorclose']
     }
   ];
 

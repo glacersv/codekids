@@ -3392,6 +3392,41 @@
     dooropen: { icon: '🔓', label: 'abrir la puerta' },
     doorclose: { icon: '🔒', label: 'cerrar la puerta' }
   };
+  var DX_HELP = {
+    move: {
+      code: 'chispa.avanzar()',
+      text: 'Avanza una casilla hacia donde mira Chispa.'
+    },
+    left: {
+      code: 'chispa.girar_izquierda()',
+      text: 'Gira a Chispa 90° hacia la izquierda.'
+    },
+    right: {
+      code: 'chispa.girar_derecha()',
+      text: 'Gira a Chispa 90° hacia la derecha.'
+    },
+    movewall: {
+      code: 'chispa.mover_pared()',
+      text: 'Empuja la pared móvil que está justo delante de Chispa.'
+    },
+    bridgedown: {
+      code: 'chispa.bajar_puente()',
+      text: 'Baja el puente de adelante para poder cruzar.'
+    },
+    bridgeup: {
+      code: 'chispa.subir_puente()',
+      text: 'Sube el puente de adelante y vuelve a bloquear el paso.'
+    },
+    dooropen: {
+      code: 'chispa.abrir_puerta()',
+      text: 'Abre la puerta de adelante para poder pasar.'
+    },
+    doorclose: {
+      code: 'chispa.cerrar_puerta()',
+      text: 'Cierra la puerta de adelante y vuelve a bloquear el paso.'
+    }
+  };
+  var DX_HELP_BASIC = ['move', 'left', 'right'];
   var dxState = null;
 
   function dxLoadAnswers() {
@@ -3497,6 +3532,52 @@
     node.textContent = icon + ' ' + text;
   }
 
+  function dxCommandRow(key) {
+    var cmd = DX_HELP[key];
+    if (!cmd) return null;
+    return h('div', { class: 'dx-help__row' }, [
+      h('code', { class: 'dx-help__code' }, cmd.code),
+      h('span', { class: 'dx-help__text' }, cmd.text)
+    ]);
+  }
+
+  /* Guía visible en cada ejercicio: sintaxis exacta y ejemplo de sangría. */
+  function dxHelpPanel(e) {
+    var keys = e.commands || [];
+    var basic = DX_HELP_BASIC.filter(function (k) { return keys.indexOf(k) >= 0; });
+    var actions = keys.filter(function (k) { return DX_HELP_BASIC.indexOf(k) < 0; });
+    var example = actions[0] || 'move';
+    var exampleCode = DX_HELP[example] ? DX_HELP[example].code : 'chispa.avanzar()';
+
+    return h('section', {
+      class: 'dx-help', id: 'dx-help', 'aria-labelledby': 'dx-help-title'
+    }, [
+      h('div', { class: 'dx-help__head' }, [
+        h('h2', { class: 'dx-help__title', id: 'dx-help-title' }, '📚 Ayuda de comandos'),
+        h('p', { class: 'dx-help__sub' }, 'Escribe cada orden tal como aparece, una por línea. Lo que va dentro de if o for lleva 4 espacios al principio.')
+      ]),
+      h('div', { class: 'dx-help__grid' }, [
+        h('div', { class: 'dx-help__col' }, [
+          h('h3', {}, 'Para moverse')
+        ].concat(basic.map(dxCommandRow))),
+        h('div', { class: 'dx-help__col' }, [
+          h('h3', {}, 'Para cambiar el laberinto')
+        ].concat(actions.map(dxCommandRow))),
+        h('div', { class: 'dx-help__col' }, [
+          h('h3', {}, 'Para preguntar o repetir'),
+          h('pre', { class: 'dx-help__snippet' }, [
+            h('code', {}, 'if chispa.hay_pared():\n    ' + exampleCode)
+          ]),
+          h('p', { class: 'dx-help__text' }, 'Pregunta si hay una pared, un puente subido o una puerta cerrada delante. La orden de dentro lleva 4 espacios.'),
+          h('pre', { class: 'dx-help__snippet' }, [
+            h('code', {}, 'for i in range(3):\n    chispa.avanzar()')
+          ]),
+          h('p', { class: 'dx-help__text' }, 'Repite 3 veces la orden de dentro. Cambia el 3 por la cantidad de veces que necesites.')
+        ])
+      ])
+    ]);
+  }
+
   function renderDynamicExam() {
     var host = $('#dynamic-exam-root');
     if (!host) return;
@@ -3575,12 +3656,13 @@
       ]),
       h('aside', { class: 'dx-editor' }, [
         h('h2', { class: 'dx-title' }, '⌨️ Tu código'),
-        h('p', { class: 'dx-note' }, 'Sin bloques: las órdenes nuevas cambian los objetos del laberinto mientras Chispa se mueve.'),
+        h('p', { class: 'dx-note' }, 'Sin bloques: escribe las órdenes y cambia los objetos del laberinto mientras Chispa se mueve. La ayuda con todos los comandos está debajo del editor.'),
         area,
         errEl,
         h('div', { class: 'exam-actions' }, [runBtn, nextBtn])
       ])
     ]));
+    host.appendChild(dxHelpPanel(e));
 
     dxState.board = mountBoard(level, boardEl);
     markExamTiles(dxState.board);

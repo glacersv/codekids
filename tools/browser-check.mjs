@@ -422,6 +422,18 @@ try {
   ok('el único editor del laberinto es de texto',
     await js('document.querySelectorAll("#dynamic-exam-root textarea").length') === 1);
   ok('hay 4 ejercicios dinámicos', DYNAMIC_EXERCISES.length === 4);
+  ok('cada ejercicio muestra la ayuda de comandos',
+    await js('!!document.querySelector("#dx-help")'));
+  ok('la ayuda explica cómo escribir la orden de mover la pared', await js(`(function(){
+    var t = document.querySelector('#dx-help');
+    return !!t && t.textContent.indexOf('chispa.mover_pared()') >= 0 &&
+      t.textContent.indexOf('Empuja la pared') >= 0;
+  })()`));
+  ok('la ayuda muestra el ejemplo de if con sangría', await js(`(function(){
+    var t = document.querySelector('#dx-help');
+    return !!t && t.textContent.indexOf('if chispa.hay_pared():') >= 0 &&
+      t.textContent.indexOf('4 espacios') >= 0;
+  })()`));
   ok('la pared móvil se ve en el tablero',
     await js('!!document.querySelector("#dx-board .dyn-object--wall")'));
   ok('la ruta objetivo muestra sus 5 pasos',
@@ -459,11 +471,27 @@ try {
 
   await goto('#/laberinto-dinamico/2', '#dx-board .robot');
   ok('el ejercicio 2 muestra el puente', await js('!!document.querySelector("#dx-board .dyn-cell--bridge")'));
+  ok('la ayuda del ejercicio 2 explica bajar y subir el puente', await js(`(function(){
+    var t = document.querySelector('#dx-help');
+    return !!t && t.textContent.indexOf('chispa.bajar_puente()') >= 0 &&
+      t.textContent.indexOf('chispa.subir_puente()') >= 0;
+  })()`));
   await goto('#/laberinto-dinamico/3', '#dx-board .robot');
   ok('el ejercicio 3 muestra la puerta', await js('!!document.querySelector("#dx-board .dyn-cell--door")'));
+  ok('la ayuda del ejercicio 3 explica abrir y cerrar la puerta', await js(`(function(){
+    var t = document.querySelector('#dx-help');
+    return !!t && t.textContent.indexOf('chispa.abrir_puerta()') >= 0 &&
+      t.textContent.indexOf('chispa.cerrar_puerta()') >= 0;
+  })()`));
   await goto('#/laberinto-dinamico/4', '#dx-board .robot');
   ok('el ejercicio 4 reúne pared, puente y puerta', await js(
     'document.querySelectorAll("#dx-board .dyn-cell--wall, #dx-board .dyn-cell--bridge, #dx-board .dyn-cell--door").length === 3'));
+  ok('la ayuda del ejercicio 4 reúne los tres objetos', await js(`(function(){
+    var t = document.querySelector('#dx-help');
+    return !!t && t.textContent.indexOf('chispa.mover_pared()') >= 0 &&
+      t.textContent.indexOf('chispa.bajar_puente()') >= 0 &&
+      t.textContent.indexOf('chispa.abrir_puerta()') >= 0;
+  })()`));
 
   await js('document.querySelector("#dx-next").click(); true');
   ok('avanza dentro del laberinto dinámico',

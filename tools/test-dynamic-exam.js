@@ -92,6 +92,19 @@ DYNAMIC.exercises.forEach(function (e) {
   check((joined.match(/\*/g) || []).length > 0, e.id + ': debe haber estrellas');
 
   check(DYNAMIC.codeOf(e.solution) === e.code, e.id + ': el código no coincide con la solución');
+  check(Array.isArray(e.commands) && e.commands.indexOf('move') >= 0,
+    e.id + ': la ayuda debe incluir la orden de avanzar');
+  var effectCommands = {
+    wallmove: 'movewall',
+    bridgedown: 'bridgedown',
+    bridgeup: 'bridgeup',
+    dooropen: 'dooropen',
+    doorclose: 'doorclose'
+  };
+  e.expect.forEach(function (effect) {
+    check(e.commands.indexOf(effectCommands[effect]) >= 0,
+      e.id + ': la ayuda debe explicar ' + effectCommands[effect]);
+  });
 
   var blocks = null;
   try {
